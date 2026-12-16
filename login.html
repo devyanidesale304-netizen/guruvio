@@ -1,0 +1,317 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guruvio Login</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:Arial,sans-serif;
+  background:#edf5ff;
+  min-height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+}
+.login-box{
+  width:100%;
+  max-width:380px;
+  background:white;
+  padding:30px 24px;
+  border-radius:20px;
+  box-shadow:0 8px 30px #c7d9ef;
+  text-align:center;
+}
+.logo{
+  width:70px;height:70px;margin:auto;
+  background:#1759a6;color:white;
+  border-radius:20px;
+  display:flex;justify-content:center;
+  align-items:center;font-size:30px;
+  font-weight:bold;
+}
+h1{color:#1759a6;margin-bottom:5px}
+.subtitle{color:#718096;font-size:14px;margin-bottom:28px}
+input{
+  width:100%;padding:14px;margin:9px 0;
+  border:1px solid #cbd8e8;border-radius:10px;
+  font-size:15px;
+}
+button{
+  width:100%;padding:14px;margin-top:15px;
+  background:#1759a6;color:white;border:none;
+  border-radius:10px;font-size:16px;font-weight:bold;
+}
+button:disabled{opacity:.6}
+.register{margin-top:20px;color:#1759a6;font-size:14px;cursor:pointer}
+.note{font-size:11px;color:#999;margin-top:25px}
+#message{font-size:13px;margin-top:15px;line-height:1.5;overflow-wrap:anywhere}
+.hidden{display:none}
+</style>
+</head>
+
+<body>
+
+<div class="login-box">
+
+  <div class="logo">G</div>
+  <h1>Guruvio</h1>
+  <div class="subtitle">Smart Class. Simple Attendance.</div>
+
+  <div id="loginArea">
+    <input type="email" id="email" placeholder="Email Address">
+    <input type="password" id="password" placeholder="Password">
+    <button id="loginBtn" onclick="login()">Login</button>
+    <div class="register" onclick="showRegister()">New Teacher? Register</div>
+  </div>
+
+  <div id="registerArea" class="hidden">
+    <input type="email" id="regEmail" placeholder="Teacher Email Address">
+    <input type="password" id="regPassword" placeholder="Create Password (minimum 6 characters)">
+    <button id="registerBtn" onclick="registerTeacher()">Register</button>
+    <div class="register" onclick="showLogin()">Already registered? Login</div>
+  </div>
+
+  <div id="message"></div>
+  <div class="note">Class Management & Attendance System</div>
+
+</div>
+
+<script type="module">
+
+import { initializeApp }
+from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+
+import {
+  getAuth,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+  setPersistence,
+  browserLocalPersistence
+}
+from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  setDoc
+}
+from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBmql2rdSYXxkZgzP0MXAZYA4ITaz2qrgw",
+  authDomain: "guruvio-b5682.firebaseapp.com",
+  projectId: "guruvio-b5682",
+  storageBucket: "guruvio-b5682.firebasestorage.app",
+  messagingSenderId: "475097497365",
+  appId: "1:475097497365:web:cae7cfb561aaa9758f731c"
+};
+
+const OWNER_UID = "jgZQBLEm1STwSabH2XwqvoO5XrJ2";
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+  await auth.authStateReady();
+const db = getFirestore(app);
+
+const message = document.getElementById("message");
+
+function showMessage(text,color="#1759a6"){
+  message.style.color=color;
+  message.textContent=text;
+}
+
+function waitLimit(promise,seconds,stage){
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_,reject)=>{
+      timer=setTimeout(()=>{
+        reject(new Error(stage+" timed out. Check internet and try again."));
+      },seconds*1000);
+    })
+  ]).finally(()=>clearTimeout(timer));
+}
+
+window.showRegister = function(){
+  document.getElementById("loginArea").classList.add("hidden");
+  document.getElementById("registerArea").classList.remove("hidden");
+  showMessage("");
+};
+
+window.showLogin = function(){
+  document.getElementById("registerArea").classList.add("hidden");
+  document.getElementById("loginArea").classList.remove("hidden");
+  showMessage("");
+};
+
+window.login = async function(){
+
+  const email=document.getElementById("email").value.trim();
+  const password=document.getElementById("password").value;
+
+  if(!email || !password){
+    showMessage("Please enter email and password.","red");
+    return;
+  }
+
+  const btn=document.getElementById("loginBtn");
+  btn.disabled=true;
+  btn.textContent="Please wait...";
+
+  try{
+
+    showMessage("Setting up secure login...");
+
+    await setPersistence(auth,browserLocalPersistence);
+
+    showMessage("Connecting to Firebase Authentication...");
+
+    const result=await waitLimit(
+      signInWithEmailAndPassword(auth,email,password),
+      20,
+      "Firebase Login"
+    );
+
+    const user=result.user;
+
+    showMessage("Login verified. Checking Firestore...");
+
+    const userSnap=await waitLimit(
+      getDoc(doc(db,"Users",user.uid)),
+      20,
+      "Firestore"
+    );
+
+    if(!userSnap.exists()){
+      await signOut(auth);
+      showMessage("User record not found. UID: "+user.uid,"red");
+      return;
+    }
+
+    const userData=userSnap.data();
+    const role=String(userData.role || "").trim();
+
+    if(role!=="owner" && role!=="teacher"){
+      await signOut(auth);
+      showMessage("Account access is not allowed.","red");
+      return;
+    }
+
+    if(user.uid===OWNER_UID && role!=="owner"){
+      await signOut(auth);
+      showMessage("Owner account verification failed.","red");
+      return;
+    }
+
+    if(role==="owner" && user.uid!==OWNER_UID){
+      await signOut(auth);
+      showMessage("Owner account verification failed.","red");
+      return;
+    }
+
+    if(role==="teacher" && userData.approved!==true){
+      await signOut(auth);
+      showMessage("Your registration is pending Owner approval.","#d97706");
+      return;
+    }
+
+    await auth.authStateReady();
+
+    showMessage("Login successful! Opening Guruvio...","green");
+
+    window.location.href="dashboard.html";
+
+  }catch(error){
+
+    console.error("Login error:",error);
+
+    showMessage(
+      "Login failed: "+(error.code || "")+" | "+error.message,
+      "red"
+    );
+
+  }finally{
+
+    btn.disabled=false;
+    btn.textContent="Login";
+
+  }
+};
+
+window.registerTeacher = async function(){
+
+  const email=document.getElementById("regEmail").value.trim();
+  const password=document.getElementById("regPassword").value;
+
+  if(!email || !password){
+    showMessage("Please enter email and password.","red");
+    return;
+  }
+
+  if(password.length<6){
+    showMessage("Password must be at least 6 characters.","red");
+    return;
+  }
+
+  const btn=document.getElementById("registerBtn");
+  btn.disabled=true;
+  btn.textContent="Registering...";
+
+  try{
+
+    await setPersistence(auth,browserLocalPersistence);
+
+    const result=await waitLimit(
+      createUserWithEmailAndPassword(auth,email,password),
+      20,
+      "Teacher Registration"
+    );
+
+    const user=result.user;
+
+    await waitLimit(
+      setDoc(doc(db,"Users",user.uid),{
+        email:user.email,
+        role:"teacher",
+        approved:false
+      }),
+      20,
+      "Saving teacher record"
+    );
+
+    await signOut(auth);
+    showLogin();
+
+    showMessage(
+      "Registration successful! Wait for Owner approval.",
+      "#d97706"
+    );
+
+  }catch(error){
+
+    console.error("Registration error:",error);
+
+    showMessage(
+      "Registration failed: "+(error.code || "")+" | "+error.message,
+      "red"
+    );
+
+  }finally{
+
+    btn.disabled=false;
+    btn.textContent="Register";
+
+  }
+};
+
+</script>
+</body>
+</html>
