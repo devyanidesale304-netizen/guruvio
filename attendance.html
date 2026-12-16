@@ -1,0 +1,202 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guruvio Attendance</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#f2f6fc;color:#183153}
+header{background:#1769aa;color:white;padding:18px;text-align:center}
+.container{max-width:800px;margin:auto;padding:15px}
+.card{background:white;padding:15px;margin:12px 0;border-radius:12px;box-shadow:0 2px 8px #0001}
+input,select{width:100%;padding:12px;margin:7px 0 12px;border:1px solid #ccd6e2;border-radius:7px;font-size:15px}
+button{border:0;padding:10px 14px;border-radius:7px;background:#1769aa;color:white;margin:4px;cursor:pointer}
+.student{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 2px;border-bottom:1px solid #eee;flex-wrap:wrap}
+.name{font-weight:bold;flex:1;min-width:120px}
+.present{background:#16864a}
+.absent{background:#d94343}
+.selected{outline:3px solid #183153}
+.group{background:#eaf2fc;padding:12px;border-radius:9px;margin-top:14px}
+.small{font-size:13px;color:#64748b}
+.notice{background:#e1f5e8;color:#176b37;padding:10px;border-radius:8px;display:none;margin:10px 0}
+.summary{display:flex;gap:10px;flex-wrap:wrap}
+.summary div{flex:1;min-width:90px;background:#eaf2fc;padding:12px;border-radius:8px;text-align:center}
+</style>
+</head>
+<body>
+
+<header>
+<h2>Guruvio Attendance</h2>
+<div>Smart Class. Simple Attendance.</div>
+</header>
+
+<div class="container">
+
+<div class="card">
+<h3>Mark Attendance</h3>
+
+<label>Select Class</label>
+<select id="className" onchange="loadStudents()">
+<option value="">Select Class</option>
+<option value="5th">5th</option>
+<option value="6th">6th</option>
+<option value="7th">7th</option>
+</select>
+
+<label>Select Date</label>
+<input type="date" id="attendanceDate">
+
+<button onclick="loadStudents()">Show Students</button>
+</div>
+
+<div id="notice" class="notice"></div>
+
+<div class="card" id="attendanceCard" style="display:none">
+<h3 id="classTitle"></h3>
+
+<div class="summary">
+<div><b id="total">0</b><br><span class="small">Total</span></div>
+<div><b id="presentCount">0</b><br><span class="small">Present</span></div>
+<div><b id="absentCount">0</b><br><span class="small">Absent</span></div>
+</div>
+
+<div id="studentList"></div>
+
+<button class="present" onclick="markAll('Present')">All Present</button>
+<button class="absent" onclick="markAll('Absent')">All Absent</button>
+<button onclick="saveAttendance()">Save Attendance</button>
+</div>
+
+</div>
+
+<script>
+const STUDENT_KEY="guruvioStudents";
+const ATTENDANCE_KEY="guruvioAttendance";
+
+let students=JSON.parse(localStorage.getItem(STUDENT_KEY)||"[]");
+let attendanceData=JSON.parse(localStorage.getItem(ATTENDANCE_KEY)||"{}");
+let currentStudents=[];
+let marks={};
+
+document.getElementById("attendanceDate").value=
+new Date().toLocaleDateString("en-CA");
+
+function showNotice(msg){
+ let n=document.getElementById("notice");
+ n.textContent=msg;
+ n.style.display="block";
+ setTimeout(()=>n.style.display="none",2500);
+}
+
+function loadStudents(){
+ let cls=document.getElementById("className").value;
+ let date=document.getElementById("attendanceDate").value;
+
+ if(!cls||!date){
+  showNotice("Please select class and date.");
+  return;
+ }
+
+ students=JSON.parse(localStorage.getItem(STUDENT_KEY)||"[]");
+
+ currentStudents=students.filter(s=>
+  s.status==="Active" && s.className===cls
+ );
+
+ currentStudents.sort((a,b)=>a.name.localeCompare(b.name));
+
+ let key=cls+"_"+date;
+ marks=attendanceData[key]?{...attendanceData[key]}:{};
+
+ currentStudents.forEach(s=>{
+  if(!marks[s.id])marks[s.id]="";
+ });
+
+ document.getElementById("attendanceCard").style.display="block";
+ document.getElementById("classTitle").textContent=cls+" Attendance";
+
+ renderStudents();
+}
+
+function renderStudents(){
+ let html="";
+
+ ["Boy","Girl","Other"].forEach(gender=>{
+  let list=currentStudents.filter(s=>s.gender===gender);
+  if(!list.length)return;
+
+  html+=`<div class="group"><h3>${gender==="Boy"?"Boys":gender==="Girl"?"Girls":"Other"}</h3>`;
+
+  list.forEach(s=>{
+   let status=marks[s.id]||"";
+
+   html+=`
+   <div class="student">
+    <div class="name">${escapeHTML(s.name)}</div>
+    <button class="present ${status==="Present"?"selected":""}"
+    onclick="setMark('${s.id}','Present')">Present</button>
+
+    <button class="absent ${status==="Absent"?"selected":""}"
+    onclick="setMark('${s.id}','Absent')">Absent</button>
+   </div>`;
+  });
+
+  html+="</div>";
+ });
+
+ document.getElementById("studentList").innerHTML=html||"No active students found.";
+ updateSummary();
+}
+
+function setMark(id,status){
+ marks[id]=status;
+ renderStudents();
+}
+
+function markAll(status){
+ currentStudents.forEach(s=>marks[s.id]=status);
+ renderStudents();
+}
+
+function updateSummary(){
+ let total=currentStudents.length;
+ let present=currentStudents.filter(s=>marks[s.id]==="Present").length;
+ let absent=currentStudents.filter(s=>marks[s.id]==="Absent").length;
+
+ document.getElementById("total").textContent=total;
+ document.getElementById("presentCount").textContent=present;
+ document.getElementById("absentCount").textContent=absent;
+}
+
+function saveAttendance(){
+ let cls=document.getElementById("className").value;
+ let date=document.getElementById("attendanceDate").value;
+
+ if(!cls||!date)return;
+
+ let unmarked=currentStudents.filter(s=>!marks[s.id]).length;
+
+ if(unmarked>0){
+  showNotice(unmarked+" students are not marked yet.");
+  return;
+ }
+
+ let key=cls+"_"+date;
+
+ attendanceData[key]={...marks};
+ localStorage.setItem(ATTENDANCE_KEY,JSON.stringify(attendanceData));
+
+ showNotice("Attendance saved successfully!");
+}
+
+function escapeHTML(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,301 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guruvio Reports</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#f2f6fc;color:#183153}
+header{background:#1769aa;color:white;padding:18px;text-align:center}
+header h2{margin:0 0 5px}
+.container{max-width:900px;margin:auto;padding:15px}
+.card{background:white;padding:16px;border-radius:12px;margin-bottom:15px;box-shadow:0 2px 8px #0001}
+label{display:block;font-weight:bold;margin:12px 0 6px}
+select,input{width:100%;padding:11px;border:1px solid #ccd6e2;border-radius:7px;font-size:15px}
+button{background:#1769aa;color:white;border:0;padding:11px 15px;border-radius:7px;font-size:14px;cursor:pointer;margin:5px 3px}
+button.secondary{background:#607d9b}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.stat{background:#eaf3ff;padding:13px 5px;border-radius:9px;text-align:center}
+.stat strong{display:block;font-size:23px;color:#1769aa}
+.stat span{font-size:12px}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+th,td{padding:10px 6px;border-bottom:1px solid #e2e8f0;text-align:left}
+th{background:#eaf3ff}
+.table-wrap{overflow-x:auto}
+.present{color:green;font-weight:bold}
+.absent{color:#d32f2f;font-weight:bold}
+.muted{color:#68788b;font-size:13px}
+h3{margin-top:0}
+@media(max-width:450px){.stats{gap:5px}.stat strong{font-size:19px}table{font-size:12px}}
+</style>
+</head>
+<body>
+
+<header>
+<h2>Guruvio Reports</h2>
+<div>Smart Class. Simple Attendance.</div>
+</header>
+
+<div class="container">
+
+<div class="card">
+<h3>Attendance Report</h3>
+
+<label>Report Type</label>
+<select id="reportType">
+<option value="daily">Daily Report</option>
+<option value="monthly">Monthly Report</option>
+<option value="yearly">Yearly Report</option>
+<option value="student">Individual Student Report</option>
+</select>
+
+<label>Class</label>
+<select id="className">
+<option value="All">All Classes</option>
+<option value="5th">5th</option>
+<option value="6th">6th</option>
+<option value="7th">7th</option>
+</select>
+
+<div id="dateField">
+<label>Date</label>
+<input type="date" id="reportDate">
+</div>
+
+<div id="monthField" style="display:none">
+<label>Month</label>
+<input type="month" id="reportMonth">
+</div>
+
+<div id="yearField" style="display:none">
+<label>Year</label>
+<input type="number" id="reportYear" min="2020" max="2100">
+</div>
+
+<div id="studentField" style="display:none">
+<label>Select Student</label>
+<select id="studentSelect">
+<option value="">Select Student</option>
+</select>
+</div>
+
+<button onclick="generateReport()">Show Report</button>
+<button class="secondary" onclick="window.print()">Print Report</button>
+</div>
+
+<div id="result"></div>
+
+</div>
+
+<script>
+const STUDENT_KEY="guruvioStudents";
+const ATTENDANCE_KEY="guruvioAttendance";
+
+let students=JSON.parse(localStorage.getItem(STUDENT_KEY)||"[]");
+let attendance=JSON.parse(localStorage.getItem(ATTENDANCE_KEY)||"{}");
+
+const today=new Date();
+document.getElementById("reportDate").value=localDate(today);
+document.getElementById("reportMonth").value=localDate(today).slice(0,7);
+document.getElementById("reportYear").value=today.getFullYear();
+
+function localDate(d){
+ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+
+function activeStudents(){
+ return students.filter(s=>s.status==="Active");
+}
+
+function updateStudentList(){
+ let cls=document.getElementById("className").value;
+ let list=activeStudents().filter(s=>cls==="All"||s.className===cls);
+ list.sort((a,b)=>a.name.localeCompare(b.name));
+
+ let select=document.getElementById("studentSelect");
+ select.innerHTML='<option value="">Select Student</option>';
+
+ list.forEach(s=>{
+  let option=document.createElement("option");
+  option.value=s.id;
+  option.textContent=s.name+" - "+s.className;
+  select.appendChild(option);
+ });
+}
+
+function updateFields(){
+ let type=document.getElementById("reportType").value;
+ document.getElementById("dateField").style.display=type==="daily"?"block":"none";
+ document.getElementById("monthField").style.display=type==="monthly"?"block":"none";
+ document.getElementById("yearField").style.display=type==="yearly"?"block":"none";
+ document.getElementById("studentField").style.display=type==="student"?"block":"none";
+ updateStudentList();
+}
+
+document.getElementById("reportType").addEventListener("change",updateFields);
+document.getElementById("className").addEventListener("change",updateStudentList);
+
+function getRecords(){
+ let records=[];
+
+ Object.keys(attendance).forEach(key=>{
+  let parts=key.split("_");
+  if(parts.length<2)return;
+
+  let cls=parts[0];
+  let date=parts.slice(1).join("_");
+
+  if(!["5th","6th","7th"].includes(cls))return;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
+
+  records.push({cls,date,data:attendance[key]});
+ });
+
+ return records.sort((a,b)=>a.date.localeCompare(b.date));
+}
+
+function getCounts(data){
+ let present=0,absent=0;
+ Object.values(data||{}).forEach(v=>{
+  if(v==="Present")present++;
+  if(v==="Absent")absent++;
+ });
+ return {present,absent,total:present+absent};
+}
+
+function percentage(p,t){
+ return t?((p/t)*100).toFixed(1)+"%":"0%";
+}
+
+function statsHTML(p,a){
+ let total=p+a;
+ return `
+ <div class="stats">
+  <div class="stat"><strong>${total}</strong><span>Total Marked</span></div>
+  <div class="stat"><strong>${p}</strong><span>Present</span></div>
+  <div class="stat"><strong>${a}</strong><span>Absent</span></div>
+ </div>
+ <p><b>Attendance Percentage:</b> ${percentage(p,total)}</p>`;
+}
+
+function studentName(id){
+ let s=students.find(x=>String(x.id)===String(id));
+ return s?s.name:"Deleted Student";
+}
+
+function dailyReport(){
+ let date=document.getElementById("reportDate").value;
+ let cls=document.getElementById("className").value;
+ if(!date){alert("Please select date");return;}
+
+ let records=getRecords().filter(r=>r.date===date&&(cls==="All"||r.cls===cls));
+ let p=0,a=0,rows="";
+
+ records.forEach(r=>{
+  let counts=getCounts(r.data);
+  p+=counts.present;a+=counts.absent;
+
+  Object.entries(r.data).forEach(([id,status])=>{
+   if(status!=="Present"&&status!=="Absent")return;
+   rows+=`<tr><td>${studentName(id)}</td><td>${r.cls}</td><td class="${status==="Present"?"present":"absent"}">${status}</td></tr>`;
+  });
+ });
+
+ showResult("Daily Report - "+date,p,a,rows,["Student","Class","Status"]);
+}
+
+function monthlyReport(){
+ let month=document.getElementById("reportMonth").value;
+ let cls=document.getElementById("className").value;
+ if(!month){alert("Please select month");return;}
+
+ let records=getRecords().filter(r=>r.date.startsWith(month)&&(cls==="All"||r.cls===cls));
+ let p=0,a=0,rows="";
+
+ records.forEach(r=>{
+  let c=getCounts(r.data);p+=c.present;a+=c.absent;
+  rows+=`<tr><td>${r.date}</td><td>${r.cls}</td><td>${c.present}</td><td>${c.absent}</td><td>${percentage(c.present,c.total)}</td></tr>`;
+ });
+
+ showResult("Monthly Report - "+month,p,a,rows,["Date","Class","Present","Absent","Percentage"]);
+}
+
+function yearlyReport(){
+ let year=document.getElementById("reportYear").value;
+ let cls=document.getElementById("className").value;
+ if(!year){alert("Please enter year");return;}
+
+ let records=getRecords().filter(r=>r.date.startsWith(year)&&(cls==="All"||r.cls===cls));
+ let p=0,a=0,rows="";
+
+ records.forEach(r=>{
+  let c=getCounts(r.data);p+=c.present;a+=c.absent;
+  rows+=`<tr><td>${r.date}</td><td>${r.cls}</td><td>${c.present}</td><td>${c.absent}</td><td>${percentage(c.present,c.total)}</td></tr>`;
+ });
+
+ showResult("Yearly Report - "+year,p,a,rows,["Date","Class","Present","Absent","Percentage"]);
+}
+
+function individualReport(){
+ let id=document.getElementById("studentSelect").value;
+ if(!id){alert("Please select student");return;}
+
+ let student=students.find(s=>String(s.id)===String(id));
+ let records=getRecords().filter(r=>r.cls===student.className);
+ let p=0,a=0,rows="";
+
+ records.forEach(r=>{
+  let status=r.data[id];
+  if(status!=="Present"&&status!=="Absent")return;
+  if(status==="Present")p++;else a++;
+  rows+=`<tr><td>${r.date}</td><td class="${status==="Present"?"present":"absent"}">${status}</td></tr>`;
+ });
+
+ let result=document.getElementById("result");
+ result.innerHTML=`
+ <div class="card">
+ <h3>Student Attendance History</h3>
+ <p><b>Name:</b> ${escapeHTML(student.name)}</p>
+ <p><b>Class:</b> ${student.className}</p>
+ ${statsHTML(p,a)}
+ <div class="table-wrap"><table>
+ <thead><tr><th>Date</th><th>Status</th></tr></thead>
+ <tbody>${rows||'<tr><td colspan="2">No attendance records found.</td></tr>'}</tbody>
+ </table></div></div>`;
+}
+
+function showResult(title,p,a,rows,headers){
+ let result=document.getElementById("result");
+ let head=headers.map(h=>`<th>${h}</th>`).join("");
+ result.innerHTML=`
+ <div class="card">
+ <h3>${title}</h3>
+ ${statsHTML(p,a)}
+ <div class="table-wrap">
+ <table><thead><tr>${head}</tr></thead>
+ <tbody>${rows||`<tr><td colspan="${headers.length}">No attendance records found.</td></tr>`}</tbody>
+ </table></div>
+ </div>`;
+}
+
+function escapeHTML(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function generateReport(){
+ let type=document.getElementById("reportType").value;
+ if(type==="daily")dailyReport();
+ if(type==="monthly")monthlyReport();
+ if(type==="yearly")yearlyReport();
+ if(type==="student")individualReport();
+}
+
+updateFields();
+</script>
+
+</body>
+</html>

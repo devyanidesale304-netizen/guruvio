@@ -1,0 +1,956 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guruvio Fees</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#f2f6fc;color:#183153}
+header{background:#1769aa;color:white;padding:18px;text-align:center}
+.container{max-width:950px;margin:auto;padding:15px}
+.card{background:white;padding:16px;border-radius:12px;margin-bottom:15px;box-shadow:0 2px 8px #0001}
+h2,h3{margin-top:0}
+label{display:block;font-weight:bold;margin:12px 0 6px}
+select,input{width:100%;padding:11px;border:1px solid #ccd6e2;border-radius:7px;font-size:15px}
+button{background:#1769aa;color:white;border:0;padding:10px 13px;border-radius:7px;font-size:13px;cursor:pointer;margin:4px 2px}
+.secondary{background:#607d9b}
+.danger{background:#d32f2f}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:#eaf3ff;padding:12px 5px;border-radius:9px;text-align:center}
+.stat strong{display:block;font-size:21px;color:#1769aa}
+.stat span{font-size:12px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}
+th,td{padding:10px 6px;border-bottom:1px solid #e2e8f0;text-align:left}
+th{background:#eaf3ff}
+.paid{color:green;font-weight:bold}
+.pending{color:#d32f2f;font-weight:bold}
+small{color:#68788b}
+.receipt{max-width:650px;margin:15px auto;background:white;padding:25px;border:1px solid #ccd6e2;border-radius:10px}
+.receipt-head{text-align:center;border-bottom:2px solid #1769aa;padding-bottom:12px}
+.receipt-head h2{color:#1769aa;margin-bottom:5px}
+.receipt-row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #ddd}
+.receipt-total{font-size:20px;font-weight:bold;color:green}
+#confirmBox,#successBox{
+display:none;position:fixed;inset:0;background:#0008;z-index:1000;
+align-items:center;justify-content:center;padding:20px;
+}
+.confirm-card,.success-card{
+background:white;padding:22px;border-radius:12px;width:100%;
+max-width:350px;text-align:center;
+}
+.confirm-card h3,.success-card h3{margin-top:0}
+.confirm-actions{display:flex;justify-content:center;gap:10px;margin-top:20px}
+.success-card button{min-width:90px;margin-top:12px}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+@media(max-width:450px){
+.stats{gap:5px}
+.stat strong{font-size:17px}
+table{font-size:12px}
+.settings-grid{grid-template-columns:1fr}
+}
+
+@media print{
+body{background:white}
+header,.container,.no-print,#confirmBox,#successBox{display:none!important}
+#printArea{display:block!important}
+.receipt{border:1px solid #333;box-shadow:none;margin:0 auto;width:100%;max-width:100%}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>Guruvio Fees Management</h2>
+<div>Smart Class. Simple Attendance.</div>
+</header>
+
+<div class="container">
+
+<div class="card">
+<h3>Fees Summary</h3>
+<div class="stats">
+<div class="stat"><strong id="totalFees">₹0</strong><span>Total Fees</span></div>
+<div class="stat"><strong id="paidFees">₹0</strong><span>Collected</span></div>
+<div class="stat"><strong id="pendingFees">₹0</strong><span>Pending</span></div>
+</div>
+</div>
+
+<div class="card">
+<h3>Collection Reports</h3>
+<div class="stats">
+<div class="stat"><strong id="weeklyCollection">₹0</strong><span>Weekly Collection</span></div>
+<div class="stat"><strong id="monthlyCollection">₹0</strong><span>Monthly Collection</span></div>
+<div class="stat"><strong id="academicCollection">₹0</strong><span id="academicYearLabel">Academic Year</span></div>
+</div>
+</div>
+
+<div class="card">
+<h3>Academic Year Settings</h3>
+<p><small>Academic Year collection calculate करण्यासाठी dates customize कर.</small></p>
+
+<div class="settings-grid">
+<div>
+<label>Start Date</label>
+<input type="date" id="academicStart">
+</div>
+<div>
+<label>End Date</label>
+<input type="date" id="academicEnd">
+</div>
+</div>
+
+<button onclick="saveAcademicSettings()">Save Academic Year</button>
+<button class="secondary" onclick="resetAcademicSettings()">Reset Default</button>
+<p id="academicMessage"><small>Default Academic Year: April to March</small></p>
+</div>
+
+<div class="card">
+<h3>Add / Update Student Fees</h3>
+
+<label>Select Class</label>
+<select id="className" onchange="loadStudents()">
+<option value="5th">5th</option>
+<option value="6th">6th</option>
+<option value="7th">7th</option>
+</select>
+
+<label>Select Student</label>
+<select id="studentId" onchange="loadStudentFees()">
+<option value="">Select Student</option>
+</select>
+
+<label>Total Fees (₹)</label>
+<input type="number" id="total" min="0" placeholder="Enter total fees">
+
+<label>Amount Paid Now (₹)</label>
+<input type="number" id="amount" min="0" placeholder="Enter amount paid">
+
+<label>Payment Date</label>
+<input type="date" id="paymentDate">
+
+<label>Payment Mode</label>
+<select id="mode">
+<option>Cash</option>
+<option>UPI</option>
+<option>Bank Transfer</option>
+<option>Other</option>
+</select>
+
+<button onclick="saveFees()">Save Payment & Generate Receipt</button>
+</div>
+
+<div class="card">
+<h3>Student Fees Records</h3>
+
+<label>Filter Class</label>
+<select id="filterClass" onchange="showRecords()">
+<option value="All">All Classes</option>
+<option value="5th">5th</option>
+<option value="6th">6th</option>
+<option value="7th">7th</option>
+</select>
+
+<label>Payment Status</label>
+<select id="filterStatus" onchange="showRecords()">
+<option value="All">All Students</option>
+<option value="Paid">Fully Paid</option>
+<option value="Pending">Pending</option>
+</select>
+
+<div class="table-wrap" id="records"></div>
+</div>
+
+<div id="historyBox"></div>
+
+</div>
+
+<div id="printArea" style="display:none"></div>
+
+<div id="confirmBox">
+<div class="confirm-card">
+<h3 id="confirmTitle">Confirm</h3>
+<p id="confirmMessage"></p>
+<div class="confirm-actions">
+<button class="secondary" onclick="closeConfirm()">NO</button>
+<button class="danger" onclick="runConfirmedAction()">YES</button>
+</div>
+</div>
+</div>
+
+<div id="successBox">
+<div class="success-card">
+<h3>Success</h3>
+<p id="successMessage"></p>
+<button onclick="closeSuccess()">OK</button>
+</div>
+</div>
+
+<script>
+
+const STUDENT_KEY="guruvioStudents";
+const FEES_KEY="guruvioFees";
+const RECEIPT_COUNTER_KEY="guruvioReceiptCounter";
+const ACADEMIC_KEY="guruvioAcademicSettings";
+
+let students=JSON.parse(localStorage.getItem(STUDENT_KEY)||"[]");
+let fees=JSON.parse(localStorage.getItem(FEES_KEY)||"{}");
+let pendingAction=null;
+let selectedHistoryId=null;
+
+/* BASIC FUNCTIONS */
+
+function money(n){
+return "₹"+Number(n||0).toLocaleString("en-IN");
+}
+
+function localDate(){
+let d=new Date();
+return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+
+function parseDate(value){
+if(!value)return null;
+let parts=value.split("-").map(Number);
+if(parts.length!==3)return null;
+let d=new Date(parts[0],parts[1]-1,parts[2]);
+d.setHours(0,0,0,0);
+return d;
+}
+
+function escapeHTML(value){
+return String(value??"").replace(/[&<>"']/g,c=>({
+"&":"&amp;",
+"<":"&lt;",
+">":"&gt;",
+'"':"&quot;",
+"'":"&#39;"
+}[c]));
+}
+
+/* ACADEMIC YEAR SETTINGS */
+
+function getDefaultAcademicDates(){
+let today=new Date();
+let year=today.getFullYear();
+
+if(today.getMonth()<3)year--;
+
+return {
+start:year+"-04-01",
+end:(year+1)+"-03-31"
+};
+}
+
+function getAcademicSettings(){
+let saved=JSON.parse(localStorage.getItem(ACADEMIC_KEY)||"null");
+
+if(saved&&saved.start&&saved.end)return saved;
+
+return getDefaultAcademicDates();
+}
+
+function loadAcademicSettings(){
+let settings=getAcademicSettings();
+
+document.getElementById("academicStart").value=settings.start;
+document.getElementById("academicEnd").value=settings.end;
+
+updateSummary();
+}
+
+function saveAcademicSettings(){
+let start=document.getElementById("academicStart").value;
+let end=document.getElementById("academicEnd").value;
+
+if(!start||!end){
+alert("Please select both dates");
+return;
+}
+
+let startDate=parseDate(start);
+let endDate=parseDate(end);
+
+if(!startDate||!endDate||endDate<startDate){
+alert("End Date must be on or after Start Date");
+return;
+}
+
+localStorage.setItem(ACADEMIC_KEY,JSON.stringify({start,end}));
+
+document.getElementById("academicMessage").innerHTML="<small>Academic Year saved successfully!</small>";
+
+updateSummary();
+}
+
+function resetAcademicSettings(){
+let settings=getDefaultAcademicDates();
+
+document.getElementById("academicStart").value=settings.start;
+document.getElementById("academicEnd").value=settings.end;
+
+localStorage.setItem(ACADEMIC_KEY,JSON.stringify(settings));
+
+document.getElementById("academicMessage").innerHTML="<small>Default Academic Year restored.</small>";
+
+updateSummary();
+}
+
+/* STUDENT FUNCTIONS */
+
+function activeStudents(){
+return students.filter(s=>s.status==="Active");
+}
+
+function loadStudents(){
+let cls=document.getElementById("className").value;
+
+let list=activeStudents().filter(s=>s.className===cls);
+
+list.sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")));
+
+let select=document.getElementById("studentId");
+
+select.innerHTML='<option value="">Select Student</option>';
+
+list.forEach(s=>{
+let op=document.createElement("option");
+op.value=s.id;
+op.textContent=s.name;
+select.appendChild(op);
+});
+
+document.getElementById("total").value="";
+document.getElementById("amount").value="";
+}
+
+function loadStudentFees(){
+let id=document.getElementById("studentId").value;
+let f=fees[id];
+
+document.getElementById("total").value=f?(f.total||""):"";
+document.getElementById("amount").value="";
+}
+
+function saveData(){
+localStorage.setItem(FEES_KEY,JSON.stringify(fees));
+}
+
+function nextReceiptNumber(){
+let old=Number(localStorage.getItem(RECEIPT_COUNTER_KEY)||0);
+let next=old+1;
+
+localStorage.setItem(RECEIPT_COUNTER_KEY,String(next));
+
+return "GVR-"+String(next).padStart(4,"0");
+}
+
+/* SAVE FEES */
+
+function saveFees(){
+
+let id=document.getElementById("studentId").value;
+let total=Number(document.getElementById("total").value);
+let amount=Number(document.getElementById("amount").value);
+let date=document.getElementById("paymentDate").value;
+let mode=document.getElementById("mode").value;
+
+if(!id){
+alert("Please select student");
+return;
+}
+
+if(!Number.isFinite(total)||total<=0){
+alert("Enter valid total fees");
+return;
+}
+
+if(!Number.isFinite(amount)||amount<=0){
+alert("Enter payment amount greater than zero");
+return;
+}
+
+if(!date){
+alert("Select payment date");
+return;
+}
+
+let student=students.find(s=>String(s.id)===String(id));
+
+if(!student){
+alert("Student not found");
+return;
+}
+
+let old=fees[id]||{
+total:total,
+paid:0,
+history:[]
+};
+
+old.history=old.history||[];
+
+let historyPaid=old.history.reduce((sum,h)=>{
+return sum+Number(h.amount||0);
+},0);
+
+old.paid=historyPaid;
+
+if(old.paid>total){
+alert("Total fees cannot be less than amount already paid");
+return;
+}
+
+let balance=total-old.paid;
+
+if(amount>balance){
+alert("Payment is more than pending fees");
+return;
+}
+
+old.total=total;
+old.paid=old.paid+amount;
+
+let receiptNo=nextReceiptNumber();
+
+let payment={
+receiptNo:receiptNo,
+amount:amount,
+date:date,
+mode:mode,
+studentName:student.name,
+className:student.className
+};
+
+old.history.push(payment);
+fees[id]=old;
+
+saveData();
+
+document.getElementById("amount").value="";
+
+updateSummary();
+showRecords();
+
+showSuccess("Payment saved successfully! Receipt: "+receiptNo);
+
+printReceipt(id,payment);
+}
+
+/* SUMMARY AND COLLECTION REPORTS */
+
+function updateSummary(){
+
+let total=0;
+let paid=0;
+let weekly=0;
+let monthly=0;
+let academic=0;
+
+let today=new Date();
+today.setHours(0,0,0,0);
+
+let day=today.getDay();
+let daysFromMonday=(day+6)%7;
+
+let startOfWeek=new Date(today);
+startOfWeek.setDate(today.getDate()-daysFromMonday);
+
+let startOfNextWeek=new Date(startOfWeek);
+startOfNextWeek.setDate(startOfWeek.getDate()+7);
+
+let startOfMonth=new Date(today.getFullYear(),today.getMonth(),1);
+let startOfNextMonth=new Date(today.getFullYear(),today.getMonth()+1,1);
+
+let settings=getAcademicSettings();
+
+let academicStart=parseDate(settings.start);
+let academicEnd=parseDate(settings.end);
+
+if(academicEnd){
+academicEnd.setDate(academicEnd.getDate()+1);
+}
+
+Object.values(fees).forEach(f=>{
+
+total+=Number(f.total||0);
+
+(f.history||[]).forEach(h=>{
+
+let amount=Number(h.amount||0);
+
+paid+=amount;
+
+let paymentDate=parseDate(h.date);
+
+if(!paymentDate)return;
+
+if(paymentDate>=startOfWeek&&paymentDate<startOfNextWeek){
+weekly+=amount;
+}
+
+if(paymentDate>=startOfMonth&&paymentDate<startOfNextMonth){
+monthly+=amount;
+}
+
+if(academicStart&&academicEnd&&paymentDate>=academicStart&&paymentDate<academicEnd){
+academic+=amount;
+}
+
+});
+
+});
+
+document.getElementById("totalFees").textContent=money(total);
+document.getElementById("paidFees").textContent=money(paid);
+document.getElementById("pendingFees").textContent=money(total-paid);
+
+document.getElementById("weeklyCollection").textContent=money(weekly);
+document.getElementById("monthlyCollection").textContent=money(monthly);
+document.getElementById("academicCollection").textContent=money(academic);
+
+document.getElementById("academicYearLabel").textContent=
+"Academic Year ("+settings.start+" to "+settings.end+")";
+}
+
+/* STUDENT FEES RECORDS */
+
+function showRecords(){
+
+let cls=document.getElementById("filterClass").value;
+let status=document.getElementById("filterStatus").value;
+
+let list=students.filter(s=>fees[s.id]!==undefined);
+
+if(cls!=="All"){
+list=list.filter(s=>s.className===cls);
+}
+
+list=list.filter(s=>{
+
+let f=fees[s.id];
+
+let paid=(f.history||[]).reduce((sum,h)=>{
+return sum+Number(h.amount||0);
+},0);
+
+let pending=Math.max(0,Number(f.total||0)-paid);
+
+if(status==="Paid")return pending===0;
+if(status==="Pending")return pending>0;
+
+return true;
+});
+
+list.sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")));
+
+let html=`<table>
+<thead>
+<tr>
+<th>Student</th>
+<th>Class</th>
+<th>Total</th>
+<th>Paid</th>
+<th>Pending</th>
+<th>History</th>
+<th>Delete</th>
+</tr>
+</thead>
+<tbody>`;
+
+list.forEach(s=>{
+
+let f=fees[s.id];
+
+let paid=(f.history||[]).reduce((sum,h)=>{
+return sum+Number(h.amount||0);
+},0);
+
+let pending=Math.max(0,Number(f.total||0)-paid);
+
+html+=`<tr>
+<td>${escapeHTML(s.name)}</td>
+<td>${escapeHTML(s.className)}</td>
+<td>${money(f.total)}</td>
+<td class="paid">${money(paid)}</td>
+<td class="${pending>0?"pending":"paid"}">${money(pending)}</td>
+<td><button onclick="viewHistory('${encodeURIComponent(String(s.id))}')">View</button></td>
+<td><button class="danger" onclick="confirmDeleteAll('${encodeURIComponent(String(s.id))}')">Delete All</button></td>
+</tr>`;
+
+});
+
+html+="</tbody></table>";
+
+if(!list.length){
+html="<p>No fees records found.</p>";
+}
+
+document.getElementById("records").innerHTML=html;
+}
+
+/* PAYMENT HISTORY */
+
+function viewHistory(encodedId){
+
+let id=decodeURIComponent(encodedId);
+let f=fees[id];
+
+if(!f)return;
+
+selectedHistoryId=id;
+
+let s=students.find(x=>String(x.id)===String(id));
+
+let paid=(f.history||[]).reduce((sum,h)=>{
+return sum+Number(h.amount||0);
+},0);
+
+let box=document.getElementById("historyBox");
+
+let html=`<div class="card">
+<h3>${escapeHTML(s?s.name:"Student")} - Payment History</h3>
+<p><b>Total Fees:</b> ${money(f.total)}</p>
+<p><b>Paid:</b> ${money(paid)}</p>
+<p><b>Pending:</b> ${money(Number(f.total)-paid)}</p>`;
+
+if(!f.history||!f.history.length){
+
+html+="<p>No payments recorded.</p>";
+
+}else{
+
+html+=`<div class="table-wrap">
+<table>
+<tr>
+<th>Receipt No.</th>
+<th>Date</th>
+<th>Amount</th>
+<th>Mode</th>
+<th>Receipt</th>
+<th>Delete</th>
+</tr>`;
+
+f.history.forEach((h,index)=>{
+
+html+=`<tr>
+<td>${escapeHTML(h.receiptNo||"Old Record")}</td>
+<td>${escapeHTML(h.date)}</td>
+<td>${money(h.amount)}</td>
+<td>${escapeHTML(h.mode)}</td>
+<td><button onclick="printOldReceipt('${encodeURIComponent(String(id))}',${index})">Print</button></td>
+<td><button class="danger" onclick="confirmDeletePayment('${encodeURIComponent(String(id))}',${index})">Delete</button></td>
+</tr>`;
+
+});
+
+html+="</table></div>";
+
+}
+
+html+=`<button class="danger" onclick="confirmDeleteAll('${encodeURIComponent(String(id))}')">Delete All Fees</button>`;
+html+="</div>";
+
+box.innerHTML=html;
+}
+
+/* CONFIRM POPUP */
+
+function showConfirm(title,message,action){
+
+document.getElementById("confirmTitle").textContent=title;
+document.getElementById("confirmMessage").textContent=message;
+
+pendingAction=action;
+
+document.getElementById("confirmBox").style.display="flex";
+}
+
+function closeConfirm(){
+
+pendingAction=null;
+
+document.getElementById("confirmBox").style.display="none";
+}
+
+function runConfirmedAction(){
+
+if(!pendingAction)return;
+
+let action=pendingAction;
+
+closeConfirm();
+
+action();
+}
+
+/* SUCCESS POPUP */
+
+function showSuccess(message){
+
+document.getElementById("successMessage").textContent=message;
+
+document.getElementById("successBox").style.display="flex";
+}
+
+function closeSuccess(){
+
+document.getElementById("successBox").style.display="none";
+}
+
+/* DELETE PAYMENT */
+
+function confirmDeletePayment(encodedId,index){
+
+let id=decodeURIComponent(encodedId);
+
+let h=fees[id]?.history?.[index];
+
+if(!h)return;
+
+showConfirm(
+"Delete Payment?",
+"Receipt "+(h.receiptNo||"")+" ची "+money(h.amount)+" payment delete करायची आहे का?",
+()=>deletePayment(id,index)
+);
+}
+
+function deletePayment(id,index){
+
+let f=fees[id];
+
+if(!f||!f.history||!f.history[index])return;
+
+f.history.splice(index,1);
+
+if(f.history.length===0){
+
+delete fees[id];
+
+}else{
+
+f.paid=f.history.reduce((sum,h)=>{
+return sum+Number(h.amount||0);
+},0);
+
+}
+
+saveData();
+
+updateSummary();
+showRecords();
+
+if(fees[id]){
+viewHistory(encodeURIComponent(String(id)));
+}else{
+document.getElementById("historyBox").innerHTML="";
+}
+
+showSuccess("Payment deleted successfully!");
+}
+
+/* DELETE ALL FEES */
+
+function confirmDeleteAll(encodedId){
+
+let id=decodeURIComponent(encodedId);
+
+let s=students.find(x=>String(x.id)===String(id));
+
+if(!fees[id])return;
+
+showConfirm(
+"Delete All Fees?",
+(s?s.name:"Student")+" चा पूर्ण fees record आणि payment history delete करायची आहे का?",
+()=>deleteAllFees(id)
+);
+}
+
+function deleteAllFees(id){
+
+if(!fees[id])return;
+
+delete fees[id];
+
+saveData();
+
+updateSummary();
+showRecords();
+
+document.getElementById("historyBox").innerHTML="";
+
+showSuccess("Student fees record deleted successfully!");
+}
+
+/* RECEIPT DESIGN */
+
+function receiptHTML(student,payment,totalFees,paid,pending){
+
+return `
+<div class="receipt">
+
+<div class="receipt-head">
+<h2>GURUVIO</h2>
+<p>FEES PAYMENT RECEIPT</p>
+<small>Smart Class. Simple Attendance.</small>
+</div>
+
+<div class="receipt-row">
+<span><b>Receipt Number</b></span>
+<span>${escapeHTML(payment.receiptNo||"Old Record")}</span>
+</div>
+
+<div class="receipt-row">
+<span><b>Payment Date</b></span>
+<span>${escapeHTML(payment.date)}</span>
+</div>
+
+<div class="receipt-row">
+<span><b>Student Name</b></span>
+<span>${escapeHTML(student.name)}</span>
+</div>
+
+<div class="receipt-row">
+<span><b>Class</b></span>
+<span>${escapeHTML(student.className)}</span>
+</div>
+
+<div class="receipt-row">
+<span><b>Payment Mode</b></span>
+<span>${escapeHTML(payment.mode)}</span>
+</div>
+
+<div class="receipt-row">
+<span><b>Total Fees</b></span>
+<span>${money(totalFees)}</span>
+</div>
+
+<div class="receipt-row">
+<span><b>Amount Paid Now</b></span>
+<span class="receipt-total">${money(payment.amount)}</span>
+</div>
+
+<div class="receipt-row">
+<span><b>Total Paid Till Date</b></span>
+<span>${money(paid)}</span>
+</div>
+
+<div class="receipt-row">
+<span><b>Remaining Fees</b></span>
+<span>${money(pending)}</span>
+</div>
+
+<p style="text-align:center;margin-top:30px">Thank you!</p>
+
+<p style="text-align:right;margin-top:35px">Authorized Signature</p>
+
+</div>`;
+}
+
+/* PRINT NEW RECEIPT */
+
+function printReceipt(id,payment){
+
+try{
+
+let student=students.find(s=>String(s.id)===String(id));
+let f=fees[id];
+
+if(!student||!f)return;
+
+let paid=(f.history||[]).reduce((sum,h)=>{
+return sum+Number(h.amount||0);
+},0);
+
+let pending=Number(f.total||0)-paid;
+
+let html=receiptHTML(student,payment,f.total,paid,pending);
+
+let area=document.getElementById("printArea");
+
+if(!area){
+alert("Print area not found!");
+return;
+}
+
+area.innerHTML=html;
+area.style.display="block";
+
+window.print();
+
+area.style.display="none";
+
+}catch(error){
+
+alert("Receipt Error: "+error.message);
+
+}
+}
+
+/* PRINT OLD RECEIPT */
+
+function printOldReceipt(encodedId,index){
+
+try{
+
+let id=decodeURIComponent(encodedId);
+
+let student=students.find(s=>String(s.id)===String(id));
+let f=fees[id];
+
+if(!student||!f||!f.history||!f.history[index]){
+alert("Payment record not found!");
+return;
+}
+
+let payment=f.history[index];
+
+let paidTill=0;
+
+f.history.slice(0,index+1).forEach(h=>{
+paidTill+=Number(h.amount||0);
+});
+
+let pending=Number(f.total||0)-paidTill;
+
+let html=receiptHTML(student,payment,f.total,paidTill,pending);
+
+let area=document.getElementById("printArea");
+
+if(!area){
+alert("Print area not found!");
+return;
+}
+
+area.innerHTML=html;
+area.style.display="block";
+
+window.print();
+
+area.style.display="none";
+
+}catch(error){
+
+alert("Old Receipt Error: "+error.message);
+
+}
+  
+}
+
+/* INITIAL LOAD */
+
+document.getElementById("paymentDate").value=localDate();
+
+loadStudents();
+loadAcademicSettings();
+updateSummary();
+showRecords();
+
+</script>
+</body>
+</html>
