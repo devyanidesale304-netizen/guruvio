@@ -413,11 +413,27 @@ return;
 
 }
 
-showMessage("Login successful! Opening Guruvio...","green");
+// NEW APPROVAL SUCCESS MESSAGE
+
+if(isTeacher){
+
+showMessage(
+"🎉 Your Account Has Been Approved Successfully! Opening Guruvio...",
+"green"
+);
+
+}else{
+
+showMessage(
+"Login successful! Opening Guruvio...",
+"green"
+);
+
+}
 
 setTimeout(()=>{
 window.location.href="dashboard.html";
-},1000);
+},2000);
 
 }catch(error){
 
