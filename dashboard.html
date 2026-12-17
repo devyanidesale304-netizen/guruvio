@@ -8,172 +8,38 @@
 
 <style>
 *{box-sizing:border-box}
-
-body{
-margin:0;
-font-family:Arial,sans-serif;
-background:#f5f3ff;
-color:#21145b;
-}
-
-header{
-background:linear-gradient(135deg,#4520a8,#713ce0);
-color:white;
-padding:20px;
-display:flex;
-justify-content:space-between;
-align-items:center;
-box-shadow:0 4px 15px #c9b9ef;
-}
-
-header h2{
-margin:0;
-font-size:25px;
-}
-
-header p{
-margin:5px 0 0;
-font-size:12px;
-}
-
-.logout{
-background:white;
-color:#592ab5;
-border:0;
-padding:10px 14px;
-border-radius:10px;
-font-weight:bold;
-}
-
-.container{
-padding:18px;
-max-width:800px;
-margin:auto;
-}
-
-.profile{
-background:linear-gradient(135deg,#e8dcff,#f5eaff);
-border-radius:20px;
-padding:20px;
-display:flex;
-align-items:center;
-gap:15px;
-margin-bottom:22px;
-box-shadow:0 4px 12px #e2d7f7;
-}
-
-.avatar{
-width:65px;
-height:65px;
-border-radius:50%;
-background:white;
-display:flex;
-align-items:center;
-justify-content:center;
-font-size:35px;
-flex-shrink:0;
-}
-
-.profile h3{
-margin:0 0 7px;
-font-size:20px;
-}
-
-.profile p{
-margin:0;
-font-size:13px;
-color:#66518e;
-}
-
-.section-title{
-font-size:18px;
-font-weight:bold;
-margin:20px 0 14px;
-}
-
-.grid{
-display:grid;
-grid-template-columns:1fr 1fr;
-gap:14px;
-}
-
-.item{
-background:white;
-border-radius:18px;
-padding:20px 10px;
-text-align:center;
-box-shadow:0 4px 12px #e4dcf5;
-cursor:pointer;
-text-decoration:none;
-color:#21145b;
-transition:.2s;
-border:1px solid #eee7ff;
-}
-
-.item:active{
-transform:scale(.96);
-}
-
-.ico{
-font-size:35px;
-margin-bottom:8px;
-}
-
-.item h3{
-font-size:16px;
-margin:5px 0 7px;
-}
-
-.item p{
-font-size:12px;
-color:#81759f;
-margin:0;
-}
-
-.blue{background:#eef4ff}
-.green{background:#edfff4}
-.purple{background:#f4edff}
-.orange{background:#fff4e7}
-.pink{background:#fff0f8}
-.cyan{background:#eafcff}
-
-.info{
-margin-top:22px;
-background:white;
-border-radius:18px;
-padding:18px;
-box-shadow:0 4px 12px #e4dcf5;
-}
-
-.info h3{
-margin:0 0 12px;
-font-size:17px;
-}
-
-.info p{
-font-size:13px;
-color:#766991;
-line-height:1.6;
-margin:0;
-}
-
-footer{
-text-align:center;
-padding:25px;
-color:#9b90b6;
-font-size:12px;
-}
-
-#status{
-text-align:center;
-padding:25px;
-color:#592ab5;
-font-size:14px;
-}
-
-@media(min-width:600px){
-.grid{grid-template-columns:repeat(3,1fr)}
-}
+body{margin:0;font-family:Arial,sans-serif;background:#f5f3ff;color:#21145b}
+header{background:linear-gradient(135deg,#4520a8,#713ce0);color:white;padding:20px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 4px 15px #c9b9ef}
+header h2{margin:0;font-size:25px}
+header p{margin:5px 0 0;font-size:12px}
+.logout{background:white;color:#592ab5;border:0;padding:10px 14px;border-radius:10px;font-weight:bold}
+.container{padding:18px;max-width:800px;margin:auto}
+.profile{background:linear-gradient(135deg,#e8dcff,#f5eaff);border-radius:20px;padding:20px;display:flex;align-items:center;gap:15px;margin-bottom:22px;box-shadow:0 4px 12px #e2d7f7}
+.avatar{width:65px;height:65px;border-radius:50%;background:white;display:flex;align-items:center;justify-content:center;font-size:35px;flex-shrink:0}
+.profile h3{margin:0 0 7px;font-size:20px}
+.profile p{margin:0;font-size:13px;color:#66518e}
+.section-title{font-size:18px;font-weight:bold;margin:20px 0 14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.item{background:white;border-radius:18px;padding:20px 10px;text-align:center;box-shadow:0 4px 12px #e4dcf5;cursor:pointer;text-decoration:none;color:#21145b;transition:.2s;border:1px solid #eee7ff}
+.item:active{transform:scale(.96)}
+.ico{font-size:35px;margin-bottom:8px}
+.item h3{font-size:16px;margin:5px 0 7px}
+.item p{font-size:12px;color:#81759f;margin:0}
+.blue{background:#eef4ff}.green{background:#edfff4}.purple{background:#f4edff}
+.orange{background:#fff4e7}.pink{background:#fff0f8}.cyan{background:#eafcff}
+.info,.approval{margin-top:22px;background:white;border-radius:18px;padding:18px;box-shadow:0 4px 12px #e4dcf5}
+.info h3,.approval h3{margin:0 0 12px;font-size:17px}
+.info p{font-size:13px;color:#766991;line-height:1.6;margin:0}
+.teacher{border:1px solid #e6def5;padding:14px;border-radius:12px;margin:12px 0}
+.teacher p{font-size:13px;word-break:break-word}
+.actions{display:flex;gap:10px}
+.actions button{border:0;border-radius:8px;padding:10px 14px;color:white;font-weight:bold}
+.approve{background:#18864b}
+.reject{background:#c62828}
+#teacherStatus{font-size:13px;color:#66518e}
+footer{text-align:center;padding:25px;color:#9b90b6;font-size:12px}
+#status{text-align:center;padding:25px;color:#592ab5;font-size:14px}
+@media(min-width:600px){.grid{grid-template-columns:repeat(3,1fr)}}
 </style>
 </head>
 
@@ -184,10 +50,7 @@ font-size:14px;
 <h2>Guruvio</h2>
 <p>Smart Class. Simple Attendance.</p>
 </div>
-
-<button class="logout" id="logoutBtn" style="display:none">
-Logout
-</button>
+<button class="logout" id="logoutBtn" style="display:none">Logout</button>
 </header>
 
 <div class="container" id="mainContent" style="display:none">
@@ -201,46 +64,39 @@ Logout
 </div>
 </div>
 
+<!-- Owner Teacher Approval -->
+<div class="approval" id="approvalPanel" style="display:none">
+<h3>👩‍🏫 Teacher Approval</h3>
+<p id="teacherStatus">Loading teachers...</p>
+<div id="teacherList"></div>
+</div>
+
 <div class="section-title">Class Management</div>
 
 <div class="grid">
-
 <a class="item blue" href="student.html">
-<div class="ico">👨‍🎓</div>
-<h3>Students</h3>
-<p>विद्यार्थी माहिती</p>
+<div class="ico">👨‍🎓</div><h3>Students</h3><p>विद्यार्थी माहिती</p>
 </a>
 
 <a class="item green" href="attendance.html">
-<div class="ico">📅</div>
-<h3>Attendance</h3>
-<p>दैनिक उपस्थिती</p>
+<div class="ico">📅</div><h3>Attendance</h3><p>दैनिक उपस्थिती</p>
 </a>
 
 <a class="item purple" href="reports.html">
-<div class="ico">📊</div>
-<h3>Reports</h3>
-<p>उपस्थिती अहवाल</p>
+<div class="ico">📊</div><h3>Reports</h3><p>उपस्थिती अहवाल</p>
 </a>
 
 <a class="item orange" href="holiday.html">
-<div class="ico">🏖️</div>
-<h3>Holidays</h3>
-<p>सुट्ट्यांचे व्यवस्थापन</p>
+<div class="ico">🏖️</div><h3>Holidays</h3><p>सुट्ट्यांचे व्यवस्थापन</p>
 </a>
 
 <a class="item pink" href="fees.html">
-<div class="ico">💰</div>
-<h3>Fees</h3>
-<p>फी व्यवस्थापन</p>
+<div class="ico">💰</div><h3>Fees</h3><p>फी व्यवस्थापन</p>
 </a>
 
 <a class="item cyan" href="login.html">
-<div class="ico">🔐</div>
-<h3>Account</h3>
-<p>Login & Account</p>
+<div class="ico">🔐</div><h3>Account</h3><p>Login & Account</p>
 </a>
-
 </div>
 
 <div class="info">
@@ -251,30 +107,22 @@ Students • Attendance • Reports • Fees<br>
 तुमच्या क्लासचे व्यवस्थापन एकाच ठिकाणी.
 </p>
 </div>
-
 </div>
 
 <div id="status">Please wait...</div>
 
-<footer>
-© Guruvio • Class Management System
-</footer>
+<footer>© Guruvio • Class Management System</footer>
 
 <script type="module">
-import {
-initializeApp
-} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import {initializeApp}
+from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 
 import {
-getAuth,
-onAuthStateChanged,
-signOut
+getAuth,onAuthStateChanged,signOut
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
 import {
-getFirestore,
-doc,
-getDoc
+getFirestore,doc,getDoc,collection,getDocs,updateDoc
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -288,99 +136,147 @@ appId: "1:475097497365:web:cae7cfb561aaa9758f731c"
 
 const OWNER_UID = "jgZQBLEm1STwSabH2XwqvoO5XrJ2";
 
-const statusBox = document.getElementById("status");
-const mainContent = document.getElementById("mainContent");
-const logoutBtn = document.getElementById("logoutBtn");
-const welcomeText = document.getElementById("welcomeText");
+const statusBox=document.getElementById("status");
+const mainContent=document.getElementById("mainContent");
+const logoutBtn=document.getElementById("logoutBtn");
+const welcomeText=document.getElementById("welcomeText");
+const approvalPanel=document.getElementById("approvalPanel");
+const teacherList=document.getElementById("teacherList");
+const teacherStatus=document.getElementById("teacherStatus");
 
-try {
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const db=getFirestore(app);
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
+async function loadTeachers(){
 
-onAuthStateChanged(auth, async (user) => {
+teacherStatus.textContent="Loading teachers...";
+teacherList.innerHTML="";
 
-if (!user) {
+try{
+const snap=await getDocs(collection(db,"Users"));
+let pending=0;
+
+snap.forEach(userDoc=>{
+const data=userDoc.data();
+
+if(data.role!=="teacher" || data.approved===true) return;
+
+pending++;
+
+const card=document.createElement("div");
+card.className="teacher";
+
+const email=document.createElement("p");
+email.textContent="Email: "+(data.email || "Not available");
+
+const uid=document.createElement("p");
+uid.textContent="UID: "+userDoc.id;
+
+const actions=document.createElement("div");
+actions.className="actions";
+
+const approve=document.createElement("button");
+approve.className="approve";
+approve.textContent="Approve";
+
+const reject=document.createElement("button");
+reject.className="reject";
+reject.textContent="Reject";
+
+approve.onclick=async()=>{
+if(!confirm("Approve this teacher?")) return;
+
+try{
+await updateDoc(doc(db,"Users",userDoc.id),{
+approved:true
+});
+alert("Teacher approved!");
+loadTeachers();
+}catch(error){
+alert("Approve failed: "+error.message);
+}
+};
+
+reject.onclick=async()=>{
+if(!confirm("Reject this teacher account?")) return;
+
+try{
+await updateDoc(doc(db,"Users",userDoc.id),{
+approved:false,
+rejected:true
+});
+alert("Teacher rejected.");
+loadTeachers();
+}catch(error){
+alert("Reject failed: "+error.message);
+}
+};
+
+actions.append(approve,reject);
+card.append(email,uid,actions);
+teacherList.appendChild(card);
+});
+
+teacherStatus.textContent=pending
+? "Pending teachers: "+pending
+: "No pending teacher requests.";
+
+}catch(error){
+teacherStatus.textContent="Error loading teachers: "+error.message;
+}
+}
+
+onAuthStateChanged(auth,async(user)=>{
+
+if(!user){
 window.location.replace("login.html");
 return;
 }
 
-try {
+try{
+statusBox.textContent="Checking account...";
 
-statusBox.textContent = "Checking account...";
+const userSnap=await getDoc(doc(db,"Users",user.uid));
 
-const userRef = doc(db,"Users",user.uid);
-const userSnap = await getDoc(userRef);
-
-if (!userSnap.exists()) {
-statusBox.textContent = "User document not found.";
+if(!userSnap.exists()){
+statusBox.textContent="User document not found.";
 return;
 }
 
-const userData = userSnap.data();
-const role = String(userData.role || "").trim();
+const userData=userSnap.data();
+const role=String(userData.role || "").trim();
 
-const isOwner =
-user.uid === OWNER_UID && role === "owner";
+const isOwner=user.uid===OWNER_UID && role==="owner";
+const isApprovedTeacher=role==="teacher" && userData.approved===true;
 
-const isApprovedTeacher =
-role === "teacher" && userData.approved === true;
-
-if (!isOwner && !isApprovedTeacher) {
-statusBox.textContent =
-"Account is not approved or role is incorrect.";
+if(!isOwner && !isApprovedTeacher){
+statusBox.textContent="Account is not approved or role is incorrect.";
 return;
 }
 
-welcomeText.textContent =
-isOwner ? "Welcome, Admin!" : "Welcome, Teacher!";
+welcomeText.textContent=isOwner?"Welcome, Admin!":"Welcome, Teacher!";
 
-statusBox.style.display = "none";
-mainContent.style.display = "block";
-logoutBtn.style.display = "block";
+statusBox.style.display="none";
+mainContent.style.display="block";
+logoutBtn.style.display="block";
 
-} catch (error) {
+if(isOwner){
+approvalPanel.style.display="block";
+loadTeachers();
+}
 
+}catch(error){
 console.error(error);
-
-statusBox.textContent =
-"Error: " + (error.code || "unknown") +
-" - " + error.message;
-
+statusBox.textContent="Error: "+error.message;
 }
-
 });
 
-logoutBtn.addEventListener("click", async () => {
-
-try {
-
+logoutBtn.addEventListener("click",async()=>{
 await signOut(auth);
 window.location.replace("login.html");
-
-} catch (error) {
-
-console.error(error);
-
-statusBox.textContent =
-"ERROR: " + (error.code || "unknown") +
-" - " + error.message;
-
-}
-
 });
-
-} catch (error) {
-
-console.error(error);
-
-statusBox.textContent =
-"Error starting Guruvio: " + error.message;
-
-}
 </script>
 
 </body>
-  </html>
-  
+</html>
