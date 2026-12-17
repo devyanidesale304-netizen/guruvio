@@ -187,29 +187,44 @@ reject.textContent="Reject";
 approve.onclick=async()=>{
 if(!confirm("Approve this teacher?")) return;
 
+approve.disabled=true;
+approve.textContent="Approving...";
+
 try{
 await updateDoc(doc(db,"Users",userDoc.id),{
-approved:true
+approved:true,
+rejected:false
 });
-alert("Teacher approved!");
-loadTeachers();
+
+alert("🎉 Teacher Approved Successfully!");
+await loadTeachers();
+
 }catch(error){
 alert("Approve failed: "+error.message);
+approve.disabled=false;
+approve.textContent="Approve";
 }
 };
 
 reject.onclick=async()=>{
 if(!confirm("Reject this teacher account?")) return;
 
+reject.disabled=true;
+reject.textContent="Rejecting...";
+
 try{
 await updateDoc(doc(db,"Users",userDoc.id),{
 approved:false,
 rejected:true
 });
-alert("Teacher rejected.");
-loadTeachers();
+
+alert("Teacher rejected successfully.");
+await loadTeachers();
+
 }catch(error){
 alert("Reject failed: "+error.message);
+reject.disabled=false;
+reject.textContent="Reject";
 }
 };
 
