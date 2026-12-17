@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guruvio Attendance</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial;background:#f2f6fc;color:#183153}
@@ -71,35 +72,123 @@ button{border:0;padding:10px 14px;border-radius:7px;background:#1769aa;color:whi
 
 </div>
 
-<script>
+<script type="module">
+import { initializeApp }
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+
+import { getAuth,onAuthStateChanged }
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+import {
+ getFirestore,doc,getDoc,setDoc
+}
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+ apiKey: "AIzaSyBmql2rdSYXxkZgzP0MXAZYA4ITaz2qrgw",
+ authDomain: "guruvio-b5682.firebaseapp.com",
+ projectId: "guruvio-b5682",
+ storageBucket: "guruvio-b5682.firebasestorage.app",
+ messagingSenderId: "475097497365",
+ appId: "1:475097497365:web:cae7cfb561aaa9758f731c"
+};
+
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const db=getFirestore(app);
+
 const STUDENT_KEY="guruvioStudents";
 const ATTENDANCE_KEY="guruvioAttendance";
 
-let students=JSON.parse(localStorage.getItem(STUDENT_KEY)||"[]");
-let attendanceData=JSON.parse(localStorage.getItem(ATTENDANCE_KEY)||"{}");
+let currentUID="";
+let students=[];
+let attendanceData={};
 let currentStudents=[];
 let marks={};
+let ready=false;
 
-document.getElementById("attendanceDate").value=
-new Date().toLocaleDateString("en-CA");
+const $=id=>document.getElementById(id);
+
+$("attendanceDate").value=[
+ new Date().getFullYear(),
+ String(new Date().getMonth()+1).padStart(2,"0"),
+ String(new Date().getDate()).padStart(2,"0")
+].join("-");
+
+$("attendanceDate").addEventListener("change",loadStudents);
 
 function showNotice(msg){
- let n=document.getElementById("notice");
+ let n=$("notice");
  n.textContent=msg;
  n.style.display="block";
- setTimeout(()=>n.style.display="none",2500);
 }
 
-function loadStudents(){
- let cls=document.getElementById("className").value;
- let date=document.getElementById("attendanceDate").value;
+function hideNotice(){
+ $("notice").style.display="none";
+}
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  showNotice("Please login first.");
+  setTimeout(()=>location.href="login.html",1500);
+  return;
+ }
+
+ try{
+  const userSnap=await getDoc(doc(db,"Users",user.uid));
+
+  if(!userSnap.exists() || userSnap.data().approved!==true){
+   showNotice("Only approved teachers can access Attendance.");
+   return;
+  }
+
+  currentUID=user.uid;
+
+  // Load this teacher's students
+  const studentRef=doc(db,"appData","students_"+currentUID);
+  const studentSnap=await getDoc(studentRef);
+
+  if(studentSnap.exists()){
+   students=studentSnap.data().students||[];
+  }else{
+   students=JSON.parse(localStorage.getItem(STUDENT_KEY)||"[]");
+   showNotice("No Firebase student records found. Add students from Student page first.");
+  }
+
+  // Load this teacher's attendance
+  const attendanceRef=doc(db,"appData","attendance_"+currentUID);
+  const attendanceSnap=await getDoc(attendanceRef);
+
+  if(attendanceSnap.exists()){
+   attendanceData=attendanceSnap.data().records||{};
+  }else{
+   attendanceData={};
+  }
+
+  ready=true;
+  showNotice("Firebase connected. Attendance ready.");
+
+ }catch(error){
+  console.error(error);
+  showNotice("Firebase error: "+error.message);
+ }
+});
+
+async function loadStudents(){
+ hideNotice();
+
+ if(!ready){
+  showNotice("Please wait. Firebase is loading.");
+  return;
+ }
+
+ let cls=$("className").value;
+ let date=$("attendanceDate").value;
 
  if(!cls||!date){
   showNotice("Please select class and date.");
   return;
  }
-
- students=JSON.parse(localStorage.getItem(STUDENT_KEY)||"[]");
 
  currentStudents=students.filter(s=>
   s.status==="Active" && s.className===cls
@@ -114,8 +203,8 @@ function loadStudents(){
   if(!marks[s.id])marks[s.id]="";
  });
 
- document.getElementById("attendanceCard").style.display="block";
- document.getElementById("classTitle").textContent=cls+" Attendance";
+ $("attendanceCard").style.display="block";
+ $("classTitle").textContent=cls+" Attendance - "+date;
 
  renderStudents();
 }
@@ -135,46 +224,60 @@ function renderStudents(){
    html+=`
    <div class="student">
     <div class="name">${escapeHTML(s.name)}</div>
+
     <button class="present ${status==="Present"?"selected":""}"
-    onclick="setMark('${s.id}','Present')">Present</button>
+    onclick="setMark('${escapeHTML(s.id)}','Present')">Present</button>
 
     <button class="absent ${status==="Absent"?"selected":""}"
-    onclick="setMark('${s.id}','Absent')">Absent</button>
+    onclick="setMark('${escapeHTML(s.id)}','Absent')">Absent</button>
    </div>`;
   });
 
   html+="</div>";
  });
 
- document.getElementById("studentList").innerHTML=html||"No active students found.";
+ $("studentList").innerHTML=html||"No active students found.";
  updateSummary();
 }
 
-function setMark(id,status){
+window.setMark=function(id,status){
  marks[id]=status;
  renderStudents();
-}
+};
 
-function markAll(status){
+window.markAll=function(status){
  currentStudents.forEach(s=>marks[s.id]=status);
  renderStudents();
-}
+};
 
 function updateSummary(){
  let total=currentStudents.length;
  let present=currentStudents.filter(s=>marks[s.id]==="Present").length;
  let absent=currentStudents.filter(s=>marks[s.id]==="Absent").length;
 
- document.getElementById("total").textContent=total;
- document.getElementById("presentCount").textContent=present;
- document.getElementById("absentCount").textContent=absent;
+ $("total").textContent=total;
+ $("presentCount").textContent=present;
+ $("absentCount").textContent=absent;
 }
 
-function saveAttendance(){
- let cls=document.getElementById("className").value;
- let date=document.getElementById("attendanceDate").value;
+window.saveAttendance=async function(){
+ if(!ready){
+  showNotice("Firebase is not ready.");
+  return;
+ }
 
- if(!cls||!date)return;
+ let cls=$("className").value;
+ let date=$("attendanceDate").value;
+
+ if(!cls||!date){
+  showNotice("Please select class and date.");
+  return;
+ }
+
+ if(currentStudents.length===0){
+  showNotice("No students found for this class.");
+  return;
+ }
 
  let unmarked=currentStudents.filter(s=>!marks[s.id]).length;
 
@@ -186,14 +289,29 @@ function saveAttendance(){
  let key=cls+"_"+date;
 
  attendanceData[key]={...marks};
- localStorage.setItem(ATTENDANCE_KEY,JSON.stringify(attendanceData));
 
- showNotice("Attendance saved successfully!");
-}
+ try{
+  await setDoc(doc(db,"appData","attendance_"+currentUID),{
+   teacherUID:currentUID,
+   records:attendanceData,
+   updatedAt:new Date().toISOString()
+  });
+
+  showNotice("Attendance saved successfully to Firebase!");
+
+ }catch(error){
+  console.error(error);
+  showNotice("Save failed: "+error.message);
+ }
+};
 
 function escapeHTML(value){
  return String(value??"").replace(/[&<>"']/g,c=>({
-  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#39;"
  }[c]));
 }
 </script>
