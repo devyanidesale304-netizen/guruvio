@@ -27,7 +27,6 @@ button:disabled{opacity:.6}
 .roll{font-weight:bold;color:#1769aa}
 h3{margin-top:5px}
 h4{background:white;padding:9px;border-radius:7px;margin-bottom:5px}
-.batch-card{background:#eaf2fc;padding:12px;margin:8px 0;border-radius:8px}
 </style>
 </head>
 
@@ -128,15 +127,15 @@ h4{background:white;padding:9px;border-radius:7px;margin-bottom:5px}
 <script type="module">
 
 import {initializeApp}
-from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 
 import {getAuth,onAuthStateChanged}
-from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 import {
 getFirestore,doc,getDoc,setDoc
 }
-from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig={
  apiKey:"AIzaSyBmql2rdSYXxkZgzP0MXAZYA4ITaz2qrgw",
@@ -152,8 +151,6 @@ const auth=getAuth(app);
 const db=getFirestore(app);
 
 const YEAR="2026-27";
-const STUDENT_KEY="guruvioStudents";
-const ROLL_KEY="guruvioClassRollCounters";
 
 let students=[];
 let counters={};
@@ -161,12 +158,6 @@ let batches=[];
 let editingId=null;
 let currentUID=null;
 let dataReady=false;
-
-const standards=[
-"Nursery","Jr KG","Sr KG","1st","2nd","3rd","4th",
-"5th","6th","7th","8th","9th","10th","11th","12th",
-"Diploma","Degree","Master Degree"
-];
 
 function showNotice(message){
  const box=document.getElementById("notice");
@@ -234,9 +225,11 @@ function updateAdmissionBatches(){
 
 function resetForm(){
  editingId=null;
+
  document.getElementById("studentForm").reset();
  document.getElementById("formTitle").textContent="Add New Student";
  document.getElementById("saveBtn").textContent="Save Student";
+
  updateAdmissionBatches();
 }
 
@@ -259,13 +252,9 @@ function getNextNumber(cls){
  let key=counterKey(cls);
  let oldCounter=Number(counters[key])||0;
  let next=Math.max(max,oldCounter)+1;
+
  counters[key]=next;
  return next;
-}
-
-function saveLocalCache(){
- localStorage.setItem(STUDENT_KEY,JSON.stringify(students));
- localStorage.setItem(ROLL_KEY,JSON.stringify(counters));
 }
 
 async function saveData(){
@@ -279,8 +268,6 @@ async function saveData(){
   counters:counters,
   updatedAt:new Date().toISOString()
  });
-
- saveLocalCache();
 }
 
 async function loadData(){
@@ -292,15 +279,9 @@ async function loadData(){
 
   students=Array.isArray(data.students)?data.students:[];
   counters=data.counters||{};
-
  }else{
-  // First-time migration of this browser's existing local data
-  students=JSON.parse(localStorage.getItem(STUDENT_KEY)||"[]");
-  counters=JSON.parse(localStorage.getItem(ROLL_KEY)||"{}");
-
-  students.forEach(s=>{
-   if(!s.academicYear)s.academicYear=YEAR;
-  });
+  students=[];
+  counters={};
 
   await setDoc(ref,{
    teacherUID:currentUID,
@@ -311,10 +292,10 @@ async function loadData(){
  }
 
  dataReady=true;
- saveLocalCache();
 }
 
 document.getElementById("studentForm").addEventListener("submit",async function(e){
+
  e.preventDefault();
 
  if(!dataReady){
@@ -349,82 +330,110 @@ document.getElementById("studentForm").addEventListener("submit",async function(
  };
 
  const btn=document.getElementById("saveBtn");
+ const wasEditing=editingId!==null;
+
  btn.disabled=true;
  btn.textContent="Saving...";
 
+ const oldStudents=[...students];
+ const oldCounters={...counters};
+
  try{
 
- if(editingId!==null){
-  let index=students.findIndex(s=>String(s.id)===String(editingId));
+  if(wasEditing){
 
-  if(index!==-1){
+   let index=students.findIndex(s=>String(s.id)===String(editingId));
+
+   if(index===-1){
+    throw new Error("Student not found.");
+   }
+
    let old=students[index];
 
    if(old.className!==cls){
+
     let number=getNextNumber(cls);
+
     data.rollNumber=number;
     data.admission=String(number);
     data.academicYear=YEAR;
+
    }else{
+
     data.rollNumber=old.rollNumber;
     data.admission=old.admission||String(old.rollNumber);
     data.academicYear=old.academicYear||YEAR;
+
    }
 
    students[index]={...old,...data};
+
+   await saveData();
+
+   resetForm();
+   showNotice("Student updated successfully!");
+   showTab("active");
+
+  }else{
+
+   let number=getNextNumber(cls);
+
+   students.push({
+    id:Date.now().toString(),
+    ...data,
+    rollNumber:number,
+    admission:String(number),
+    academicYear:YEAR,
+    status:"Active"
+   });
+
+   await saveData();
+
+   resetForm();
+   showNotice("Student added successfully!");
+   showTab("active");
+
   }
 
-  await saveData();
-  resetForm();
-  showNotice("Student updated successfully!");
-  showTab("active");
-
- }else{
-
-  let number=getNextNumber(cls);
-
-  students.push({
-   id:Date.now().toString(),
-   ...data,
-   rollNumber:number,
-   admission:String(number),
-   academicYear:YEAR,
-   status:"Active"
-  });
-
-  await saveData();
-  resetForm();
-  showNotice("Student added successfully!");
-  showTab("active");
- }
-
  }catch(error){
+
+  students=oldStudents;
+  counters=oldCounters;
+
   showNotice("Firebase Save Error: "+error.message);
+
  }finally{
+
   btn.disabled=false;
   btn.textContent=editingId!==null?"Update Student":"Save Student";
+
  }
+
 });
 
 function showStudents(){
+
  let search=(document.getElementById("search").value||"").toLowerCase();
+
  let active=students.filter(s=>(s.status||"Active")==="Active");
  let html="";
 
- standards.forEach(cls=>{
+ [...new Set(active.map(s=>s.className))].forEach(cls=>{
+
   let classList=active.filter(s=>s.className===cls);
-  if(!classList.length)return;
 
   html+=`<div class="group"><h3>${escapeHTML(cls)} Students</h3>`;
 
   let classBatches=[...new Set(classList.map(s=>s.batchName||"Old / Unassigned Batch"))];
 
   classBatches.forEach(batchName=>{
+
    let batchStudents=classList.filter(s=>(s.batchName||"Old / Unassigned Batch")===batchName);
 
    html+=`<h4>${escapeHTML(batchName)}</h4>`;
 
    ["Boy","Girl","Other"].forEach(gender=>{
+
     let list=batchStudents.filter(s=>s.gender===gender)
     .filter(s=>s.name.toLowerCase().includes(search))
     .sort((a,b)=>a.name.localeCompare(b.name));
@@ -432,11 +441,15 @@ function showStudents(){
     if(!list.length)return;
 
     html+=`<h4>${gender==="Boy"?"Boys":gender==="Girl"?"Girls":"Other"}</h4>`;
+
     list.forEach(s=>html+=studentCard(s));
+
    });
+
   });
 
   html+="</div>";
+
  });
 
  document.getElementById("activeList").innerHTML=html||"No active students found.";
@@ -445,46 +458,61 @@ function showStudents(){
 window.showStudents=showStudents;
 
 function studentCard(s){
+
  return `<div class="student">
  <b>${escapeHTML(s.name)}</b>
+
  <div class="small">
  Batch: ${escapeHTML(s.batchName||"Old / Unassigned")}
  <br>Admission No: <span class="roll">${escapeHTML(s.admission||s.rollNumber||"-")}</span>
  | Roll No: <span class="roll">${escapeHTML(s.rollNumber||"-")}</span>
  </div>
+
  <button onclick="viewStudent('${s.id}')">Profile</button>
  <button class="gray" onclick="editStudent('${s.id}')">Edit</button>
  <button class="danger" onclick="markLeft('${s.id}')">Left</button>
+
  </div>`;
 }
 
 function showLeftStudents(){
+
  let list=students.filter(s=>s.status==="Left")
  .sort((a,b)=>a.name.localeCompare(b.name));
 
  document.getElementById("leftList").innerHTML=list.length?
+
  list.map(s=>`
  <div class="student">
+
  <b>${escapeHTML(s.name)}</b>
+
  <div class="small">
  ${escapeHTML(s.className)} | ${escapeHTML(s.gender)}
  <br>Batch: ${escapeHTML(s.batchName||"Old / Unassigned")}
  | Admission No: ${escapeHTML(s.admission||"-")}
  | Roll No: ${escapeHTML(s.rollNumber||"-")}
  </div>
+
  <button onclick="viewStudent('${s.id}')">Profile</button>
  <button class="green" onclick="readmit('${s.id}')">Re-admit</button>
  <button class="danger" onclick="deleteStudent('${s.id}')">Permanent Delete</button>
- </div>`).join(""):"No left students.";
+
+ </div>`).join("")
+
+ :"No left students.";
+
 }
 
 window.showLeftStudents=showLeftStudents;
 
 function viewStudent(id){
+
  let s=students.find(x=>String(x.id)===String(id));
  if(!s)return;
 
  document.getElementById("profileData").innerHTML=`
+
  <p><b>Name:</b> ${escapeHTML(s.name)}</p>
  <p><b>Class:</b> ${escapeHTML(s.className)}</p>
  <p><b>Batch:</b> ${escapeHTML(s.batchName||"Old / Unassigned")}</p>
@@ -497,7 +525,9 @@ function viewStudent(id){
  <p><b>Mobile:</b> ${escapeHTML(s.mobile||"-")}</p>
  <p><b>Address:</b> ${escapeHTML(s.address||"-")}</p>
  <p><b>Admission Date:</b> ${escapeHTML(s.admissionDate||"-")}</p>
- <p><b>Status:</b> ${escapeHTML(s.status||"Active")}</p>`;
+ <p><b>Status:</b> ${escapeHTML(s.status||"Active")}</p>
+
+ `;
 
  showTab("profile");
 }
@@ -505,6 +535,7 @@ function viewStudent(id){
 window.viewStudent=viewStudent;
 
 function editStudent(id){
+
  let s=students.find(x=>String(x.id)===String(id));
  if(!s)return;
 
@@ -515,87 +546,126 @@ function editStudent(id){
  });
 
  document.getElementById("className").value=s.className||"";
+
  updateAdmissionBatches();
+
  document.getElementById("batchId").value=s.batchId||"";
 
  document.getElementById("formTitle").textContent="Edit Student";
  document.getElementById("saveBtn").textContent="Update Student";
+
  showTab("add");
 }
 
 window.editStudent=editStudent;
 
 async function markLeft(id){
+
  let s=students.find(x=>String(x.id)===String(id));
+
  if(!s||(s.status||"Active")!=="Active")return;
 
  if(!confirm("Are you sure you want to mark this student as Left?"))return;
 
+ const oldStatus=s.status;
  s.status="Left";
 
  try{
+
   await saveData();
+
   showNotice("Student marked Left.");
   showStudents();
+
  }catch(error){
+
+  s.status=oldStatus;
   showNotice("Firebase Save Error: "+error.message);
+
  }
+
 }
 
 window.markLeft=markLeft;
 
 async function deleteStudent(id){
+
  let s=students.find(x=>String(x.id)===String(id));
+
  if(!s||s.status!=="Left")return;
 
  if(!confirm("Permanently delete this student?"))return;
 
  const oldStudents=[...students];
+
  students=students.filter(x=>String(x.id)!==String(id));
 
  try{
+
   await saveData();
+
   showLeftStudents();
   showNotice("Student permanently deleted.");
+
  }catch(error){
+
   students=oldStudents;
   showNotice("Firebase Delete Error: "+error.message);
+
  }
+
 }
 
 window.deleteStudent=deleteStudent;
 
 async function readmit(id){
+
  let s=students.find(x=>String(x.id)===String(id));
+
  if(!s||!confirm("Re-admit this student?"))return;
 
+ const oldStatus=s.status;
  s.status="Active";
 
  try{
+
   await saveData();
+
   showLeftStudents();
   showNotice("Student re-admitted successfully!");
+
  }catch(error){
-  s.status="Left";
+
+  s.status=oldStatus;
   showNotice("Firebase Save Error: "+error.message);
+
  }
+
 }
 
 window.readmit=readmit;
 
 function escapeHTML(value){
+
  return String(value??"").replace(/[&<>"']/g,c=>({
-  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#39;"
  }[c]));
+
 }
 
 onAuthStateChanged(auth,async user=>{
+
  if(!user){
   location.href="login.html";
   return;
  }
 
  try{
+
   const userSnap=await getDoc(doc(db,"Users",user.uid));
 
   if(!userSnap.exists()){
@@ -606,7 +676,10 @@ onAuthStateChanged(auth,async user=>{
   const userData=userSnap.data();
 
   if(userData.role!=="teacher"||userData.approved!==true){
-   document.getElementById("loading").textContent="Only approved teachers can access Student Data.";
+
+   document.getElementById("loading").textContent=
+   "Only approved teachers can access Student Data.";
+
    return;
   }
 
@@ -614,7 +687,9 @@ onAuthStateChanged(auth,async user=>{
 
   await loadData();
 
-  const batchSnap=await getDoc(doc(db,"appData","batches_"+currentUID));
+  const batchSnap=await getDoc(
+   doc(db,"appData","batches_"+currentUID)
+  );
 
   const firebaseBatches=batchSnap.exists()
    ?batchSnap.data().batches||[]
@@ -628,872 +703,15 @@ onAuthStateChanged(auth,async user=>{
   showTab("add");
 
  }catch(error){
-  document.getElementById("loading").textContent="Firebase Loading Error: "+error.message;
+
+  document.getElementById("loading").textContent=
+  "Firebase Loading Error: "+error.message;
+
  }
+
 });
 
 </script>
 
-</body>
-</html>
- <div class="small">
- ${escapeHTML(s.className)} | ${escapeHTML(s.gender)}
- <br>Batch: ${escapeHTML(s.batchName||"Old / Unassigned")}
- | Admission No: ${escapeHTML(s.admission||"-")}
- | Roll No: ${s.rollNumber||"-"}
- </div>
- <button onclick="viewStudent('${s.id}')">Profile</button>
- <button class="green" onclick="readmit('${s.id}')">Re-admit</button>
- <button class="danger" onclick="deleteStudent('${s.id}')">Permanent Delete</button>
- </div>`).join(""):"No left students.";
-}
-
-function viewStudent(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s)return;
-
- document.getElementById("profileData").innerHTML=`
- <p><b>Name:</b> ${escapeHTML(s.name)}</p>
- <p><b>Class:</b> ${escapeHTML(s.className)}</p>
- <p><b>Batch:</b> ${escapeHTML(s.batchName||"Old / Unassigned")}</p>
- <p><b>Gender:</b> ${escapeHTML(s.gender)}</p>
- <p><b>Admission Number:</b> ${escapeHTML(s.admission||"-")}</p>
- <p><b>Roll Number:</b> ${s.rollNumber||"-"}</p>
- <p><b>Date of Birth:</b> ${escapeHTML(s.dob||"-")}</p>
- <p><b>Father:</b> ${escapeHTML(s.father||"-")}</p>
- <p><b>Mother:</b> ${escapeHTML(s.mother||"-")}</p>
- <p><b>Mobile:</b> ${escapeHTML(s.mobile||"-")}</p>
- <p><b>Address:</b> ${escapeHTML(s.address||"-")}</p>
- <p><b>Admission Date:</b> ${escapeHTML(s.admissionDate||"-")}</p>
- <p><b>Status:</b> ${escapeHTML(s.status||"Active")}</p>`;
-
- showTab("profile");
-}
-
-function editStudent(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s)return;
-
- editingId=id;
-
- ["name","dob","gender","father","mother","mobile","address","admissionDate"].forEach(k=>{
-  document.getElementById(k).value=s[k]||"";
- });
-
- document.getElementById("className").value=s.className||"";
- updateAdmissionBatches();
- document.getElementById("batchId").value=s.batchId||"";
-
- document.getElementById("formTitle").textContent="Edit Student";
- document.getElementById("saveBtn").textContent="Update Student";
- showTab("add");
-}
-
-function markLeft(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s||(s.status||"Active")!=="Active")return;
-
- if(!confirm("Are you sure you want to mark this student as Left?"))return;
-
- s.status="Left";
- saveData();
- showNotice("Student marked Left.");
- showStudents();
-}
-
-function deleteStudent(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s||s.status!=="Left")return;
-
- if(!confirm("Permanently delete this student?"))return;
-
- students=students.filter(x=>String(x.id)!==String(id));
- saveData();
- showLeftStudents();
- showNotice("Student permanently deleted.");
-}
-
-function readmit(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s||!confirm("Re-admit this student?"))return;
-
- s.status="Active";
- saveData();
- showLeftStudents();
- showNotice("Student re-admitted successfully!");
-}
-
-function escapeHTML(value){
- return String(value??"").replace(/[&<>"']/g,c=>({
-  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
- }[c]));
-}
-
-migrateStudents();
-showTab("add");
-</script>
-
-<script type="module">
-import {initializeApp}
-from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-
-import {getAuth,onAuthStateChanged}
-from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-
-import {getFirestore,doc,getDoc}
-from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-
-const firebaseConfig={
- apiKey:"AIzaSyBmql2rdSYXxkZgzP0MXAZYA4ITaz2qrgw",
- authDomain:"guruvio-b5682.firebaseapp.com",
- projectId:"guruvio-b5682",
- storageBucket:"guruvio-b5682.firebasestorage.app",
- messagingSenderId:"475097497365",
- appId:"1:475097497365:web:cae7cfb561aaa9758f731c"
-};
-
-const app=initializeApp(firebaseConfig);
-const auth=getAuth(app);
-const db=getFirestore(app);
-
-onAuthStateChanged(auth,async user=>{
- if(!user){
-  location.href="login.html";
-  return;
- }
-
- try{
-  const userSnap=await getDoc(doc(db,"Users",user.uid));
-
-if(!userSnap.exists()){
- alert("User record not found in Firestore!");
- return;
-
-  }
-
-  const userData=userSnap.data();
-
-  if(userData.role!=="owner"&&
-     !(userData.role==="teacher"&&userData.approved===true)){
-   location.href="login.html";
-   return;
-  }
-
-  const batchSnap=await getDoc(
-   doc(db,"appData","batches_"+user.uid)
-  );
-
-  const firebaseBatches=batchSnap.exists()
-   ?batchSnap.data().batches||[]
-   :[];
-
-  window.setFirebaseBatches(firebaseBatches);
-
- }catch(error){
-  alert("Firebase Batch Loading Error: "+error.message);
- }
-});
-</script>
-
-</body>
-</html>
-oString(),
-  ...data,
-  rollNumber:number,
-  admission:String(number),
-  academicYear:YEAR,
-  status:"Active"
- });
-
- saveData();
- resetForm();
- showNotice("Student added successfully!");
- showTab("active");
-});
-
-function showStudents(){
- let search=(document.getElementById("search").value||"").toLowerCase();
- let active=students.filter(s=>s.status==="Active");
- let html="";
-
- standards.forEach(cls=>{
-  let classList=active.filter(s=>s.className===cls);
-  if(!classList.length)return;
-
-  html+=`<div class="group"><h3>${escapeHTML(cls)} Students</h3>`;
-
-  let classBatches=[...new Set(classList.map(s=>s.batchName||"Old / Unassigned Batch"))];
-
-  classBatches.forEach(batchName=>{
-   let batchStudents=classList.filter(s=>(s.batchName||"Old / Unassigned Batch")===batchName);
-
-   html+=`<h4>${escapeHTML(batchName)}</h4>`;
-
-   ["Boy","Girl","Other"].forEach(gender=>{
-    let list=batchStudents.filter(s=>s.gender===gender)
-    .filter(s=>s.name.toLowerCase().includes(search))
-    .sort((a,b)=>a.name.localeCompare(b.name));
-
-    if(!list.length)return;
-
-    html+=`<h4>${gender==="Boy"?"Boys":gender==="Girl"?"Girls":"Other"}</h4>`;
-    list.forEach(s=>html+=studentCard(s));
-   });
-  });
-
-  html+="</div>";
- });
-
- document.getElementById("activeList").innerHTML=html||"No active students found.";
-}
-
-function studentCard(s){
- return `<div class="student">
- <b>${escapeHTML(s.name)}</b>
- <div class="small">
- Batch: ${escapeHTML(s.batchName||"Old / Unassigned")}
- <br>Admission No: <span class="roll">${escapeHTML(s.admission||s.rollNumber||"-")}</span>
- | Roll No: <span class="roll">${s.rollNumber||"-"}</span>
- </div>
- <button onclick="viewStudent('${s.id}')">Profile</button>
- <button class="gray" onclick="editStudent('${s.id}')">Edit</button>
- <button class="danger" onclick="markLeft('${s.id}')">Left</button>
- </div>`;
-}
-
-function showLeftStudents(){
- let list=students.filter(s=>s.status==="Left")
- .sort((a,b)=>a.name.localeCompare(b.name));
-
- document.getElementById("leftList").innerHTML=list.length?
- list.map(s=>`
- <div class="student">
- <b>${escapeHTML(s.name)}</b>
- <div class="small">
- ${escapeHTML(s.className)} | ${escapeHTML(s.gender)}
- <br>Batch: ${escapeHTML(s.batchName||"Old / Unassigned")}
- | Admission No: ${escapeHTML(s.admission||"-")}
- | Roll No: ${s.rollNumber||"-"}
- </div>
- <button onclick="viewStudent('${s.id}')">Profile</button>
- <button class="green" onclick="readmit('${s.id}')">Re-admit</button>
- <button class="danger" onclick="deleteStudent('${s.id}')">Permanent Delete</button>
- </div>`).join(""):"No left students.";
-}
-
-function viewStudent(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s)return;
-
- document.getElementById("profileData").innerHTML=`
- <p><b>Name:</b> ${escapeHTML(s.name)}</p>
- <p><b>Class:</b> ${escapeHTML(s.className)}</p>
- <p><b>Batch:</b> ${escapeHTML(s.batchName||"Old / Unassigned")}</p>
- <p><b>Gender:</b> ${escapeHTML(s.gender)}</p>
- <p><b>Admission Number:</b> ${escapeHTML(s.admission||"-")}</p>
- <p><b>Roll Number:</b> ${s.rollNumber||"-"}</p>
- <p><b>Date of Birth:</b> ${escapeHTML(s.dob||"-")}</p>
- <p><b>Father:</b> ${escapeHTML(s.father||"-")}</p>
- <p><b>Mother:</b> ${escapeHTML(s.mother||"-")}</p>
- <p><b>Mobile:</b> ${escapeHTML(s.mobile||"-")}</p>
- <p><b>Address:</b> ${escapeHTML(s.address||"-")}</p>
- <p><b>Admission Date:</b> ${escapeHTML(s.admissionDate||"-")}</p>
- <p><b>Status:</b> ${escapeHTML(s.status||"Active")}</p>`;
-
- showTab("profile");
-}
-
-function editStudent(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s)return;
-
- editingId=id;
-
- ["name","dob","gender","father","mother","mobile","address","admissionDate"].forEach(k=>{
-  document.getElementById(k).value=s[k]||"";
- });
-
- document.getElementById("className").value=s.className||"";
- updateAdmissionBatches();
- document.getElementById("batchId").value=s.batchId||"";
-
- document.getElementById("formTitle").textContent="Edit Student";
- document.getElementById("saveBtn").textContent="Update Student";
- showTab("add");
-}
-
-function markLeft(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s||s.status!=="Active")return;
-
- if(!confirm("Are you sure you want to mark this student as Left?"))return;
-
- s.status="Left";
- saveData();
- showNotice("Student marked Left.");
- showStudents();
-}
-
-function deleteStudent(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s||s.status!=="Left")return;
-
- if(!confirm("Permanently delete this student?"))return;
-
- students=students.filter(x=>String(x.id)!==String(id));
- saveData();
- showLeftStudents();
- showNotice("Student permanently deleted.");
-}
-
-function readmit(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s||!confirm("Re-admit this student?"))return;
-
- s.status="Active";
- saveData();
- showLeftStudents();
- showNotice("Student re-admitted successfully!");
-}
-
-function escapeHTML(value){
- return String(value??"").replace(/[&<>"']/g,c=>({
-  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
- }[c]));
-}
-
-updateClassDropdown();
-migrateStudents();
-showTab("add");
-</script>
-
-</body>
-</html>
-</div>`).join(""):"No left students.";
-}
-
-function viewStudent(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s)return;
-
- document.getElementById("profileData").innerHTML=`
- <p><b>Name:</b> ${escapeHTML(s.name)}</p>
- <p><b>Class:</b> ${escapeHTML(s.className)}</p>
- <p><b>Gender:</b> ${escapeHTML(s.gender)}</p>
- <p><b>Admission Number:</b> ${escapeHTML(s.admission||"-")}</p>
- <p><b>Roll Number:</b> ${s.rollNumber||"-"}</p>
- <p><b>Date of Birth:</b> ${escapeHTML(s.dob||"-")}</p>
- <p><b>Father:</b> ${escapeHTML(s.father||"-")}</p <div class="small">
- ${escapeHTML(s.className)} | ${escapeHTML(s.gender)}
- <br>Batch: ${escapeHTML(s.batchName||"Old / Unassigned")}
- | Admission No: ${escapeHTML(s.admission||"-")}
- | Roll No: ${s.rollNumber||"-"}
- </div>
- <button onclick="viewStudent('${s.id}')">Profile</button>
- <button class="green" onclick="readmit('${s.id}')">Re-admit</button>
- <button class="danger" onclick="deleteStudent('${s.id}')">Permanent Delete</button>
- </div>`).join(""):"No left students.";
-}
-
-function viewStudent(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s)return;
-
- document.getElementById("profileData").innerHTML=`
- <p><b>Name:</b> ${escapeHTML(s.name)}</p>
- <p><b>Class:</b> ${escapeHTML(s.className)}</p>
- <p><b>Batch:</b> ${escapeHTML(s.batchName||"Old / Unassigned")}</p>
- <p><b>Gender:</b> ${escapeHTML(s.gender)}</p>
- <p><b>Admission Number:</b> ${escapeHTML(s.admission||"-")}</p>
- <p><b>Roll Number:</b> ${s.rollNumber||"-"}</p>
- <p><b>Date of Birth:</b> ${escapeHTML(s.dob||"-")}</p>
- <p><b>Father:</b> ${escapeHTML(s.father||"-")}</p>
- <p><b>Mother:</b> ${escapeHTML(s.mother||"-")}</p>
- <p><b>Mobile:</b> ${escapeHTML(s.mobile||"-")}</p>
- <p><b>Address:</b> ${escapeHTML(s.address||"-")}</p>
- <p><b>Admission Date:</b> ${escapeHTML(s.admissionDate||"-")}</p>
- <p><b>Status:</b> ${escapeHTML(s.status||"Active")}</p>`;
-
- showTab("profile");
-}
-
-function editStudent(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s)return;
-
- editingId=id;
-
- ["name","dob","gender","father","mother","mobile","address","admissionDate"].forEach(k=>{
-  document.getElementById(k).value=s[k]||"";
- });
-
- document.getElementById("className").value=s.className||"";
- updateAdmissionBatches();
- document.getElementById("batchId").value=s.batchId||"";
-
- document.getElementById("formTitle").textContent="Edit Student";
- document.getElementById("saveBtn").textContent="Update Student";
- showTab("add");
-}
-
-function markLeft(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s||(s.status||"Active")!=="Active")return;
-
- if(!confirm("Are you sure you want to mark this student as Left?"))return;
-
- s.status="Left";
- saveData();
- showNotice("Student marked Left.");
- showStudents();
-}
-
-function deleteStudent(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s||s.status!=="Left")return;
-
- if(!confirm("Permanently delete this student?"))return;
-
- students=students.filter(x=>String(x.id)!==String(id));
- saveData();
- showLeftStudents();
- showNotice("Student permanently deleted.");
-}
-
-function readmit(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s||!confirm("Re-admit this student?"))return;
-
- s.status="Active";
- saveData();
- showLeftStudents();
- showNotice("Student re-admitted successfully!");
-}
-
-function escapeHTML(value){
- return String(value??"").replace(/[&<>"']/g,c=>({
-  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
- }[c]));
-}
-
-migrateStudents();
-showTab("add");
-</script>
-
-<script type="module">
-import {initializeApp}
-from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-
-import {getAuth,onAuthStateChanged}
-from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-
-import {getFirestore,doc,getDoc}
-from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-
-const firebaseConfig={
- apiKey:"AIzaSyBmql2rdSYXxkZgzP0MXAZYA4ITaz2qrgw",
- authDomain:"guruvio-b5682.firebaseapp.com",
- projectId:"guruvio-b5682",
- storageBucket:"guruvio-b5682.firebasestorage.app",
- messagingSenderId:"475097497365",
- appId:"1:475097497365:web:cae7cfb561aaa9758f731c"
-};
-
-const app=initializeApp(firebaseConfig);
-const auth=getAuth(app);
-const db=getFirestore(app);
-
-onAuthStateChanged(auth,async user=>{
- if(!user){
-  location.href="login.html";
-  return;
- }
-
- try{
-  const userSnap=await getDoc(doc(db,"Users",user.uid));
-
-  if(!userSnap.exists()){
-   location.href="login.html";
-   return;
-  }
-
-  const userData=userSnap.data();
-
-  if(userData.role!=="owner"&&
-     !(userData.role==="teacher"&&userData.approved===true)){
-   location.href="login.html";
-   return;
-  }
-
-  const batchSnap=await getDoc(
-   doc(db,"appData","batches_"+user.uid)
-  );
-
-  const firebaseBatches=batchSnap.exists()
-   ?batchSnap.data().batches||[]
-   :[];
-
-  window.setFirebaseBatches(firebaseBatches);
-
- }catch(error){
-  alert("Firebase Batch Loading Error: "+error.message);
- }
-});
-</script>
-
-</body>
-</html>
-oString(),
-  ...data,
-  rollNumber:number,
-  admission:String(number),
-  academicYear:YEAR,
-  status:"Active"
- });
-
- saveData();
- resetForm();
- showNotice("Student added successfully!");
- showTab("active");
-});
-
-function showStudents(){
- let search=(document.getElementById("search").value||"").toLowerCase();
- let active=students.filter(s=>s.status==="Active");
- let html="";
-
- standards.forEach(cls=>{
-  let classList=active.filter(s=>s.className===cls);
-  if(!classList.length)return;
-
-  html+=`<div class="group"><h3>${escapeHTML(cls)} Students</h3>`;
-
-  let classBatches=[...new Set(classList.map(s=>s.batchName||"Old / Unassigned Batch"))];
-
-  classBatches.forEach(batchName=>{
-   let batchStudents=classList.filter(s=>(s.batchName||"Old / Unassigned Batch")===batchName);
-
-   html+=`<h4>${escapeHTML(batchName)}</h4>`;
-
-   ["Boy","Girl","Other"].forEach(gender=>{
-    let list=batchStudents.filter(s=>s.gender===gender)
-    .filter(s=>s.name.toLowerCase().includes(search))
-    .sort((a,b)=>a.name.localeCompare(b.name));
-
-    if(!list.length)return;
-
-    html+=`<h4>${gender==="Boy"?"Boys":gender==="Girl"?"Girls":"Other"}</h4>`;
-    list.forEach(s=>html+=studentCard(s));
-   });
-  });
-
-  html+="</div>";
- });
-
- document.getElementById("activeList").innerHTML=html||"No active students found.";
-}
-
-function studentCard(s){
- return `<div class="student">
- <b>${escapeHTML(s.name)}</b>
- <div class="small">
- Batch: ${escapeHTML(s.batchName||"Old / Unassigned")}
- <br>Admission No: <span class="roll">${escapeHTML(s.admission||s.rollNumber||"-")}</span>
- | Roll No: <span class="roll">${s.rollNumber||"-"}</span>
- </div>
- <button onclick="viewStudent('${s.id}')">Profile</button>
- <button class="gray" onclick="editStudent('${s.id}')">Edit</button>
- <button class="danger" onclick="markLeft('${s.id}')">Left</button>
- </div>`;
-}
-
-function showLeftStudents(){
- let list=students.filter(s=>s.status==="Left")
- .sort((a,b)=>a.name.localeCompare(b.name));
-
- document.getElementById("leftList").innerHTML=list.length?
- list.map(s=>`
- <div class="student">
- <b>${escapeHTML(s.name)}</b>
- <div class="small">
- ${escapeHTML(s.className)} | ${escapeHTML(s.gender)}
- <br>Batch: ${escapeHTML(s.batchName||"Old / Unassigned")}
- | Admission No: ${escapeHTML(s.admission||"-")}
- | Roll No: ${s.rollNumber||"-"}
- </div>
- <button onclick="viewStudent('${s.id}')">Profile</button>
- <button class="green" onclick="readmit('${s.id}')">Re-admit</button>
- <button class="danger" onclick="deleteStudent('${s.id}')">Permanent Delete</button>
- </div>`).join(""):"No left students.";
-}
-
-function viewStudent(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s)return;
-
- document.getElementById("profileData").innerHTML=`
- <p><b>Name:</b> ${escapeHTML(s.name)}</p>
- <p><b>Class:</b> ${escapeHTML(s.className)}</p>
- <p><b>Batch:</b> ${escapeHTML(s.batchName||"Old / Unassigned")}</p>
- <p><b>Gender:</b> ${escapeHTML(s.gender)}</p>
- <p><b>Admission Number:</b> ${escapeHTML(s.admission||"-")}</p>
- <p><b>Roll Number:</b> ${s.rollNumber||"-"}</p>
- <p><b>Date of Birth:</b> ${escapeHTML(s.dob||"-")}</p>
- <p><b>Father:</b> ${escapeHTML(s.father||"-")}</p>
- <p><b>Mother:</b> ${escapeHTML(s.mother||"-")}</p>
- <p><b>Mobile:</b> ${escapeHTML(s.mobile||"-")}</p>
- <p><b>Address:</b> ${escapeHTML(s.address||"-")}</p>
- <p><b>Admission Date:</b> ${escapeHTML(s.admissionDate||"-")}</p>
- <p><b>Status:</b> ${escapeHTML(s.status||"Active")}</p>`;
-
- showTab("profile");
-}
-
-function editStudent(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s)return;
-
- editingId=id;
-
- ["name","dob","gender","father","mother","mobile","address","admissionDate"].forEach(k=>{
-  document.getElementById(k).value=s[k]||"";
- });
-
- document.getElementById("className").value=s.className||"";
- updateAdmissionBatches();
- document.getElementById("batchId").value=s.batchId||"";
-
- document.getElementById("formTitle").textContent="Edit Student";
- document.getElementById("saveBtn").textContent="Update Student";
- showTab("add");
-}
-
-function markLeft(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s||s.status!=="Active")return;
-
- if(!confirm("Are you sure you want to mark this student as Left?"))return;
-
- s.status="Left";
- saveData();
- showNotice("Student marked Left.");
- showStudents();
-}
-
-function deleteStudent(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s||s.status!=="Left")return;
-
- if(!confirm("Permanently delete this student?"))return;
-
- students=students.filter(x=>String(x.id)!==String(id));
- saveData();
- showLeftStudents();
- showNotice("Student permanently deleted.");
-}
-
-function readmit(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s||!confirm("Re-admit this student?"))return;
-
- s.status="Active";
- saveData();
- showLeftStudents();
- showNotice("Student re-admitted successfully!");
-}
-
-function escapeHTML(value){
- return String(value??"").replace(/[&<>"']/g,c=>({
-  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
- }[c]));
-}
-
-updateClassDropdown();
-migrateStudents();
-showTab("add");
-</script>
-
-</body>
-</html>
-</div>`).join(""):"No left students.";
-}
-
-function viewStudent(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s)return;
-
- document.getElementById("profileData").innerHTML=`
- <p><b>Name:</b> ${escapeHTML(s.name)}</p>
- <p><b>Class:</b> ${escapeHTML(s.className)}</p>
- <p><b>Gender:</b> ${escapeHTML(s.gender)}</p>
- <p><b>Admission Number:</b> ${escapeHTML(s.admission||"-")}</p>
- <p><b>Roll Number:</b> ${s.rollNumber||"-"}</p>
- <p><b>Date of Birth:</b> ${escapeHTML(s.dob||"-")}</p>
- <p><b>Father:</b> ${escapeHTML(s.father||"-")}</p>
- <p><b>Mother:</b> ${escapeHTML(s.mother||"-")}</p>
- <p><b>Mobile:</b> ${escapeHTML(s.mobile||"-")}</p>
- <p><b>Address:</b> ${escapeHTML(s.address||"-")}</p>
- <p><b>Admission Date:</b> ${escapeHTML(s.admissionDate||"-")}</p>
- <p><b>Status:</b> ${escapeHTML(s.status||"Active")}</p>`;
-
- showTab("profile");
-}
-
-function editStudent(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s)return;
-
- editingId=id;
-
- ["name","dob","gender","className","father","mother","mobile","address","admissionDate"].forEach(k=>{
-  document.getElementById(k).value=s[k]||"";
- });
-
- document.getElementById("formTitle").textContent="Edit Student";
- document.getElementById("saveBtn").textContent="Update Student";
- showTab("add");
-}
-
-function markLeft(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s||s.status!=="Active")return;
-
- pendingLeftId=id;
- document.getElementById("leftPopup").style.display="flex";
-}
-
-function confirmLeft(){
- if(pendingLeftId===null)return;
-
- let s=students.find(x=>String(x.id)===String(pendingLeftId));
-
- if(s&&s.status==="Active"){
-  s.status="Left";
-  saveData();
-  showNotice("Student is Left successfully!");
- }
-
- pendingLeftId=null;
- document.getElementById("leftPopup").style.display="none";
- showStudents();
-}
-
-function cancelLeft(){
- pendingLeftId=null;
- document.getElementById("leftPopup").style.display="none";
- showNotice("Student is still Active.");
-}
-
-function deleteStudent(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s||s.status!=="Left")return;
-
- pendingDeleteId=id;
- document.getElementById("deletePopup").style.display="flex";
-}
-
-function confirmDelete(){
- if(pendingDeleteId===null)return;
-
- let s=students.find(x=>String(x.id)===String(pendingDeleteId));
-
- if(s&&s.status==="Left"){
-  students=students.filter(x=>String(x.id)!==String(pendingDeleteId));
-  saveData();
-  showNotice("Student permanently deleted!");
- }
-
- pendingDeleteId=null;
- document.getElementById("deletePopup").style.display="none";
- showLeftStudents();
-}
-
-function cancelDelete(){
- pendingDeleteId=null;
- document.getElementById("deletePopup").style.display="none";
- showNotice("Student is still in Left Students.");
-}
-
-function readmit(id){
- let s=students.find(x=>String(x.id)===String(id));
- if(!s||!confirm("Re-admit this student?"))return;
-
- s.status="Active";
- saveData();
- showLeftStudents();
- showNotice("Student re-admitted successfully!");
-}
-
-function escapeHTML(value){
- return String(value??"").replace(/[&<>"']/g,c=>({
-  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
- }[c]));
-}
-
-migrateStudents();
-showTab("add");
-</script>
-
-<script type="module">
-import {initializeApp}
-from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-
-import {getAuth,onAuthStateChanged}
-from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-
-import {getFirestore,doc,getDoc}
-from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-
-const firebaseConfig={
- apiKey:"AIzaSyBmql2rdSYXxkZgzP0MXAZYA4ITaz2qrgw",
- authDomain:"guruvio-b5682.firebaseapp.com",
- projectId:"guruvio-b5682",
- storageBucket:"guruvio-b5682.firebasestorage.app",
- messagingSenderId:"475097497365",
- appId:"1:475097497365:web:cae7cfb561aaa9758f731c"
-};
-
-const app=initializeApp(firebaseConfig);
-const auth=getAuth(app);
-const db=getFirestore(app);
-
-onAuthStateChanged(auth,async user=>{
- if(!user){
-  location.href="login.html";
-  return;
- }
-
- try{
-  const userSnap=await getDoc(doc(db,"Users",user.uid));
-
-  if(!userSnap.exists()){
-   location.href="login.html";
-   return;
-  }
-
-  const userData=userSnap.data();
-
-  if(userData.role!=="owner"&&
-     !(userData.role==="teacher"&&userData.approved===true)){
-   location.href="login.html";
-   return;
-  }
-
-  const batchSnap=await getDoc(
-   doc(db,"appData","batches_"+user.uid)
-  );
-
-  window.firebaseBatches=batchSnap.exists()
-   ?batchSnap.data().batches||[]
-   :[];
-
-  updateClassDropdown();
-
- }catch(error){
-  alert("Firebase Batch Loading Error: "+error.message);
- }
-});
-  </script>
-   
 </body>
 </html>
