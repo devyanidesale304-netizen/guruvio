@@ -25,22 +25,7 @@ button{border:0;padding:10px 14px;border-radius:7px;background:#1769aa;color:whi
 .roll{font-weight:bold;color:#1769aa}
 h3{margin-top:5px}
 h4{background:white;padding:9px;border-radius:7px;margin-bottom:5px}
-.popup-overlay{
- display:none;position:fixed;inset:0;
- background:rgba(0,0,0,.55);z-index:9999;
- justify-content:center;align-items:center;padding:20px;
-}
-.popup-box{
- background:white;width:100%;max-width:340px;
- padding:24px;border-radius:14px;text-align:center;
- box-shadow:0 5px 25px #0003;
-}
-.popup-box h3{margin:0 0 12px;color:#183153}
-.popup-box p{color:#64748b;line-height:1.5}
-.popup-buttons{display:flex;gap:12px;margin-top:20px}
-.popup-buttons button{flex:1;padding:12px;font-size:15px;font-weight:bold;margin:0}
-.yes-btn{background:#16864a}
-.no-btn{background:#64748b}
+.batch-card{background:#eaf2fc;padding:12px;margin:8px 0;border-radius:8px}
 </style>
 </head>
 <body>
@@ -53,15 +38,52 @@ h4{background:white;padding:9px;border-radius:7px;margin-bottom:5px}
 <div class="container">
 
 <div class="tabs">
-<button onclick="showTab('add')">Add Student</button>
+<button onclick="showTab('add')">Admission</button>
 <button onclick="showTab('active')">Active Students</button>
 <button onclick="showTab('left')">Left Students</button>
+<button onclick="showTab('batches')">Manage Batches</button>
 </div>
 
 <div id="notice" class="notice"></div>
 
+<section id="batches" class="card" style="display:none">
+<h3>Create Custom Batch</h3>
+
+<label>Standard / Class</label>
+<select id="batchStandard">
+<option value="">Select Standard</option>
+<option>Nursery</option>
+<option>Jr KG</option>
+<option>Sr KG</option>
+<option>1st</option>
+<option>2nd</option>
+<option>3rd</option>
+<option>4th</option>
+<option>5th</option>
+<option>6th</option>
+<option>7th</option>
+<option>8th</option>
+<option>9th</option>
+<option>10th</option>
+<option>11th</option>
+<option>12th</option>
+<option>Diploma</option>
+<option>Degree</option>
+<option>Master Degree</option>
+</select>
+
+<label>Batch Comment</label>
+<input id="batchComment" placeholder="Morning / Evening / Science">
+
+<button class="green" onclick="addBatch()">+ Add Batch</button>
+
+<h3>Created Batches</h3>
+<div id="batchList"></div>
+</section>
+
 <section id="add" class="card">
 <h3 id="formTitle">Add New Student</h3>
+
 <form id="studentForm">
 
 <label>Student Name</label>
@@ -78,13 +100,16 @@ h4{background:white;padding:9px;border-radius:7px;margin-bottom:5px}
 <option value="Other">Other</option>
 </select>
 
-<label>Class</label>
-<select id="className" required>
+<label>Standard / Class</label>
+<select id="className" required onchange="updateAdmissionBatches()">
 <option value="">Select Class</option>
-<option value="5th">5th</option>
-<option value="6th">6th</option>
-<option value="7th">7th</option>
 </select>
+
+<label>Select Batch</label>
+<select id="batchId" required>
+<option value="">Select Batch</option>
+</select>
+<div class="small">Batch create karanyasathi Manage Batches madhye ja.</div>
 
 <label>Father Name</label>
 <input id="father">
@@ -126,87 +151,27 @@ h4{background:white;padding:9px;border-radius:7px;margin-bottom:5px}
 
 </div>
 
-<div class="popup-overlay" id="leftPopup">
- <div class="popup-box">
-  <h3>Confirm Left Student</h3>
-  <p>Are you sure you want to mark this student as Left?</p>
-  <div class="popup-buttons">
-   <button class="yes-btn" onclick="confirmLeft()">YES</button>
-   <button class="no-btn" onclick="cancelLeft()">NO</button>
-  </div>
- </div>
-</div>
-
-<div class="popup-overlay" id="deletePopup">
- <div class="popup-box">
-  <h3>Confirm Permanent Delete</h3>
-  <p>Are you sure you want to permanently delete this student? This action cannot be undone.</p>
-  <div class="popup-buttons">
-   <button class="danger" onclick="confirmDelete()">YES</button>
-   <button class="no-btn" onclick="cancelDelete()">NO</button>
-  </div>
- </div>
-</div>
-
 <script>
 const YEAR="2026-27";
 const STUDENT_KEY="guruvioStudents";
 const ROLL_KEY="guruvioClassRollCounters";
+const BATCH_KEY="guruvioBatches";
 
 let students=JSON.parse(localStorage.getItem(STUDENT_KEY)||"[]");
 let counters=JSON.parse(localStorage.getItem(ROLL_KEY)||"{}");
+let batches=JSON.parse(localStorage.getItem(BATCH_KEY)||"[]");
 let editingId=null;
-let pendingLeftId=null;
-let pendingDeleteId=null;
+
+const standards=[
+"Nursery","Jr KG","Sr KG","1st","2nd","3rd","4th",
+"5th","6th","7th","8th","9th","10th","11th","12th",
+"Diploma","Degree","Master Degree"
+];
 
 function saveData(){
  localStorage.setItem(STUDENT_KEY,JSON.stringify(students));
  localStorage.setItem(ROLL_KEY,JSON.stringify(counters));
-}
-
-function counterKey(cls){
- return YEAR+"_"+cls;
-}
-
-/* CLASS-WISE NUMBERING FIX */
-function getNextNumber(cls){
- let max=0;
-
- students.forEach(s=>{
-  if(s.className===cls &&
-     (s.academicYear||YEAR)===YEAR){
-   max=Math.max(max,Number(s.rollNumber)||0);
-   max=Math.max(max,Number(s.admission)||0);
-  }
- });
-
- let key=counterKey(cls);
- let oldCounter=Number(counters[key])||0;
-
- let next=Math.max(max,oldCounter)+1;
- counters[key]=next;
- return next;
-}
-
-function migrateStudents(){
- ["5th","6th","7th"].forEach(cls=>{
-  let max=0;
-
-  students.forEach(s=>{
-   if(s.className===cls &&
-      (s.academicYear||YEAR)===YEAR){
-
-    if(!s.academicYear)s.academicYear=YEAR;
-
-    max=Math.max(max,Number(s.rollNumber)||0);
-    max=Math.max(max,Number(s.admission)||0);
-   }
-  });
-
-  counters[counterKey(cls)]=max;
- });
-
- saveData();
+ localStorage.setItem(BATCH_KEY,JSON.stringify(batches));
 }
 
 function showNotice(message){
@@ -217,14 +182,98 @@ function showNotice(message){
 }
 
 function showTab(tab){
- ["add","active","left","profile"].forEach(id=>{
+ ["add","active","left","profile","batches"].forEach(id=>{
   document.getElementById(id).style.display="none";
  });
-
  document.getElementById(tab).style.display="block";
-
  if(tab==="active")showStudents();
  if(tab==="left")showLeftStudents();
+ if(tab==="batches")showBatches();
+}
+
+function addBatch(){
+ let standard=document.getElementById("batchStandard").value;
+ let comment=document.getElementById("batchComment").value.trim();
+
+ if(!standard||!comment){
+  showNotice("Select Standard and enter Batch Comment.");
+  return;
+ }
+
+ let batch={
+  id:Date.now().toString(),
+  standard:standard,
+  comment:comment,
+  name:standard+" - "+comment
+ };
+
+ batches.push(batch);
+ saveData();
+
+ document.getElementById("batchComment").value="";
+ showBatches();
+ updateClassDropdown();
+ showNotice("Batch created successfully!");
+}
+
+function showBatches(){
+ let html="";
+
+ batches.forEach(b=>{
+  html+=`<div class="batch-card">
+   <b>${escapeHTML(b.name)}</b>
+   <div class="small">Standard: ${escapeHTML(b.standard)}</div>
+   <button class="danger" onclick="deleteBatch('${b.id}')">Delete Batch</button>
+  </div>`;
+ });
+
+ document.getElementById("batchList").innerHTML=
+ html||"No batches created yet.";
+}
+
+function deleteBatch(id){
+ let hasStudents=students.some(s=>String(s.batchId)===String(id));
+
+ if(hasStudents){
+  showNotice("Batch has students. Cannot delete.");
+  return;
+ }
+
+ if(!confirm("Delete this batch?"))return;
+
+ batches=batches.filter(b=>String(b.id)!==String(id));
+ saveData();
+ showBatches();
+ updateClassDropdown();
+ showNotice("Batch deleted.");
+}
+
+function updateClassDropdown(){
+ let select=document.getElementById("className");
+ let oldValue=select.value;
+
+ select.innerHTML='<option value="">Select Class</option>';
+
+ [...new Set(batches.map(b=>b.standard))].forEach(standard=>{
+  select.innerHTML+=`<option value="${escapeHTML(standard)}">${escapeHTML(standard)}</option>`;
+ });
+
+ if([...select.options].some(o=>o.value===oldValue)){
+  select.value=oldValue;
+ }
+
+ updateAdmissionBatches();
+}
+
+function updateAdmissionBatches(){
+ let standard=document.getElementById("className").value;
+ let select=document.getElementById("batchId");
+
+ select.innerHTML='<option value="">Select Batch</option>';
+
+ batches.filter(b=>b.standard===standard).forEach(b=>{
+  select.innerHTML+=`<option value="${b.id}">${escapeHTML(b.name)}</option>`;
+ });
 }
 
 function resetForm(){
@@ -232,6 +281,35 @@ function resetForm(){
  document.getElementById("studentForm").reset();
  document.getElementById("formTitle").textContent="Add New Student";
  document.getElementById("saveBtn").textContent="Save Student";
+ updateAdmissionBatches();
+}
+
+function counterKey(cls){
+ return YEAR+"_"+cls;
+}
+
+function getNextNumber(cls){
+ let max=0;
+
+ students.forEach(s=>{
+  if(s.className===cls&&(s.academicYear||YEAR)===YEAR){
+   max=Math.max(max,Number(s.rollNumber)||0);
+   max=Math.max(max,Number(s.admission)||0);
+  }
+ });
+
+ let key=counterKey(cls);
+ let oldCounter=Number(counters[key])||0;
+ let next=Math.max(max,oldCounter)+1;
+ counters[key]=next;
+ return next;
+}
+
+function migrateStudents(){
+ students.forEach(s=>{
+  if(!s.academicYear)s.academicYear=YEAR;
+ });
+ saveData();
 }
 
 document.getElementById("studentForm").addEventListener("submit",function(e){
@@ -239,15 +317,23 @@ document.getElementById("studentForm").addEventListener("submit",function(e){
 
  let name=document.getElementById("name").value.trim();
  let cls=document.getElementById("className").value;
+ let batchId=document.getElementById("batchId").value;
  let gender=document.getElementById("gender").value;
 
- if(!name||!cls||!gender)return;
+ let batch=batches.find(b=>String(b.id)===String(batchId));
+
+ if(!name||!cls||!gender||!batch){
+  showNotice("Please select Standard and Batch.");
+  return;
+ }
 
  let data={
   name,
   dob:document.getElementById("dob").value,
   gender,
   className:cls,
+  batchId:batch.id,
+  batchName:batch.name,
   father:document.getElementById("father").value.trim(),
   mother:document.getElementById("mother").value.trim(),
   mobile:document.getElementById("mobile").value.trim(),
@@ -262,9 +348,9 @@ document.getElementById("studentForm").addEventListener("submit",function(e){
    let old=students[index];
 
    if(old.className!==cls){
-    let newNumber=getNextNumber(cls);
-    data.rollNumber=newNumber;
-    data.admission=String(newNumber);
+    let number=getNextNumber(cls);
+    data.rollNumber=number;
+    data.admission=String(number);
     data.academicYear=YEAR;
    }else{
     data.rollNumber=old.rollNumber;
@@ -304,22 +390,29 @@ function showStudents(){
  let active=students.filter(s=>s.status==="Active");
  let html="";
 
- ["5th","6th","7th"].forEach(cls=>{
+ standards.forEach(cls=>{
   let classList=active.filter(s=>s.className===cls);
   if(!classList.length)return;
 
-  html+=`<div class="group"><h3>${cls} Students</h3>`;
+  html+=`<div class="group"><h3>${escapeHTML(cls)} Students</h3>`;
 
-  ["Boy","Girl","Other"].forEach(gender=>{
-   let list=classList.filter(s=>s.gender===gender)
+  let classBatches=[...new Set(classList.map(s=>s.batchName||"Old / Unassigned Batch"))];
+
+  classBatches.forEach(batchName=>{
+   let batchStudents=classList.filter(s=>(s.batchName||"Old / Unassigned Batch")===batchName);
+
+   html+=`<h4>${escapeHTML(batchName)}</h4>`;
+
+   ["Boy","Girl","Other"].forEach(gender=>{
+    let list=batchStudents.filter(s=>s.gender===gender)
     .filter(s=>s.name.toLowerCase().includes(search))
     .sort((a,b)=>a.name.localeCompare(b.name));
 
-   if(!list.length)return;
+    if(!list.length)return;
 
-   html+=`<h4>${gender==="Boy"?"Boys":gender==="Girl"?"Girls":"Other"}</h4>`;
-
-   list.forEach(s=>html+=studentCard(s));
+    html+=`<h4>${gender==="Boy"?"Boys":gender==="Girl"?"Girls":"Other"}</h4>`;
+    list.forEach(s=>html+=studentCard(s));
+   });
   });
 
   html+="</div>";
@@ -332,7 +425,8 @@ function studentCard(s){
  return `<div class="student">
  <b>${escapeHTML(s.name)}</b>
  <div class="small">
- Admission No: <span class="roll">${escapeHTML(s.admission||s.rollNumber||"-")}</span>
+ Batch: ${escapeHTML(s.batchName||"Old / Unassigned")}
+ <br>Admission No: <span class="roll">${escapeHTML(s.admission||s.rollNumber||"-")}</span>
  | Roll No: <span class="roll">${s.rollNumber||"-"}</span>
  </div>
  <button onclick="viewStudent('${s.id}')">Profile</button>
@@ -351,6 +445,7 @@ function showLeftStudents(){
  <b>${escapeHTML(s.name)}</b>
  <div class="small">
  ${escapeHTML(s.className)} | ${escapeHTML(s.gender)}
+ <br>Batch: ${escapeHTML(s.batchName||"Old / Unassigned")}
  | Admission No: ${escapeHTML(s.admission||"-")}
  | Roll No: ${s.rollNumber||"-"}
  </div>
@@ -358,6 +453,97 @@ function showLeftStudents(){
  <button class="green" onclick="readmit('${s.id}')">Re-admit</button>
  <button class="danger" onclick="deleteStudent('${s.id}')">Permanent Delete</button>
  </div>`).join(""):"No left students.";
+}
+
+function viewStudent(id){
+ let s=students.find(x=>String(x.id)===String(id));
+ if(!s)return;
+
+ document.getElementById("profileData").innerHTML=`
+ <p><b>Name:</b> ${escapeHTML(s.name)}</p>
+ <p><b>Class:</b> ${escapeHTML(s.className)}</p>
+ <p><b>Batch:</b> ${escapeHTML(s.batchName||"Old / Unassigned")}</p>
+ <p><b>Gender:</b> ${escapeHTML(s.gender)}</p>
+ <p><b>Admission Number:</b> ${escapeHTML(s.admission||"-")}</p>
+ <p><b>Roll Number:</b> ${s.rollNumber||"-"}</p>
+ <p><b>Date of Birth:</b> ${escapeHTML(s.dob||"-")}</p>
+ <p><b>Father:</b> ${escapeHTML(s.father||"-")}</p>
+ <p><b>Mother:</b> ${escapeHTML(s.mother||"-")}</p>
+ <p><b>Mobile:</b> ${escapeHTML(s.mobile||"-")}</p>
+ <p><b>Address:</b> ${escapeHTML(s.address||"-")}</p>
+ <p><b>Admission Date:</b> ${escapeHTML(s.admissionDate||"-")}</p>
+ <p><b>Status:</b> ${escapeHTML(s.status||"Active")}</p>`;
+
+ showTab("profile");
+}
+
+function editStudent(id){
+ let s=students.find(x=>String(x.id)===String(id));
+ if(!s)return;
+
+ editingId=id;
+
+ ["name","dob","gender","father","mother","mobile","address","admissionDate"].forEach(k=>{
+  document.getElementById(k).value=s[k]||"";
+ });
+
+ document.getElementById("className").value=s.className||"";
+ updateAdmissionBatches();
+ document.getElementById("batchId").value=s.batchId||"";
+
+ document.getElementById("formTitle").textContent="Edit Student";
+ document.getElementById("saveBtn").textContent="Update Student";
+ showTab("add");
+}
+
+function markLeft(id){
+ let s=students.find(x=>String(x.id)===String(id));
+ if(!s||s.status!=="Active")return;
+
+ if(!confirm("Are you sure you want to mark this student as Left?"))return;
+
+ s.status="Left";
+ saveData();
+ showNotice("Student marked Left.");
+ showStudents();
+}
+
+function deleteStudent(id){
+ let s=students.find(x=>String(x.id)===String(id));
+ if(!s||s.status!=="Left")return;
+
+ if(!confirm("Permanently delete this student?"))return;
+
+ students=students.filter(x=>String(x.id)!==String(id));
+ saveData();
+ showLeftStudents();
+ showNotice("Student permanently deleted.");
+}
+
+function readmit(id){
+ let s=students.find(x=>String(x.id)===String(id));
+ if(!s||!confirm("Re-admit this student?"))return;
+
+ s.status="Active";
+ saveData();
+ showLeftStudents();
+ showNotice("Student re-admitted successfully!");
+}
+
+function escapeHTML(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+updateClassDropdown();
+migrateStudents();
+showTab("add");
+</script>
+
+</body>
+</html>
+</div>`).join(""):"No left students.";
 }
 
 function viewStudent(id){
