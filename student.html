@@ -662,5 +662,66 @@ migrateStudents();
 showTab("add");
 </script>
 
+<script type="module">
+import {initializeApp}
+from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+
+import {getAuth,onAuthStateChanged}
+from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+import {getFirestore,doc,getDoc}
+from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const firebaseConfig={
+ apiKey:"AIzaSyBmql2rdSYXxkZgzP0MXAZYA4ITaz2qrgw",
+ authDomain:"guruvio-b5682.firebaseapp.com",
+ projectId:"guruvio-b5682",
+ storageBucket:"guruvio-b5682.firebasestorage.app",
+ messagingSenderId:"475097497365",
+ appId:"1:475097497365:web:cae7cfb561aaa9758f731c"
+};
+
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const db=getFirestore(app);
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  location.href="login.html";
+  return;
+ }
+
+ try{
+  const userSnap=await getDoc(doc(db,"Users",user.uid));
+
+  if(!userSnap.exists()){
+   location.href="login.html";
+   return;
+  }
+
+  const userData=userSnap.data();
+
+  if(userData.role!=="owner"&&
+     !(userData.role==="teacher"&&userData.approved===true)){
+   location.href="login.html";
+   return;
+  }
+
+  const batchSnap=await getDoc(
+   doc(db,"appData","batches_"+user.uid)
+  );
+
+  window.firebaseBatches=batchSnap.exists()
+   ?batchSnap.data().batches||[]
+   :[];
+
+  updateClassDropdown();
+
+ }catch(error){
+  alert("Firebase Batch Loading Error: "+error.message);
+ }
+});
+  </script>
+   
 </body>
 </html>
