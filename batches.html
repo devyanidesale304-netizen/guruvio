@@ -1,0 +1,290 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guruvio Batches</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#f2f6fc;color:#183153}
+header{background:linear-gradient(135deg,#6338b8,#8b5cf6);color:white;padding:22px;text-align:center}
+.container{max-width:800px;margin:auto;padding:15px}
+.card{background:white;padding:18px;margin:15px 0;border-radius:14px;box-shadow:0 2px 10px #0001}
+input,select{width:100%;padding:13px;margin:8px 0 15px;border:1px solid #ccd6e2;border-radius:8px;font-size:16px}
+button{border:0;padding:12px 16px;border-radius:8px;background:#7046c3;color:white;font-size:15px;margin:4px;cursor:pointer}
+.green{background:#16864a}
+.gray{background:#64748b}
+.danger{background:#d94343}
+.batch{background:#f1edff;padding:15px;border-radius:10px;margin:12px 0;border-left:5px solid #7046c3}
+.small{font-size:13px;color:#64748b}
+.notice{padding:12px;background:#e1f5e8;color:#176b37;border-radius:8px;display:none;margin:10px 0}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>Guruvio Batches</h2>
+<div>Smart Class. Simple Attendance.</div>
+</header>
+
+<div class="container">
+
+<div id="notice" class="notice"></div>
+
+<div class="card">
+<h3 id="formTitle">Create New Batch</h3>
+
+<label>Standard / Class</label>
+<select id="standard">
+<option value="">Select Standard</option>
+<option>Nursery</option>
+<option>Jr KG</option>
+<option>Sr KG</option>
+<option>1st</option>
+<option>2nd</option>
+<option>3rd</option>
+<option>4th</option>
+<option>5th</option>
+<option>6th</option>
+<option>7th</option>
+<option>8th</option>
+<option>9th</option>
+<option>10th</option>
+<option>11th</option>
+<option>12th</option>
+<option>Diploma</option>
+<option>Degree</option>
+<option>Master Degree</option>
+</select>
+
+<label>Batch Comment</label>
+<input id="comment" placeholder="Morning / Evening / Science / English">
+
+<button class="green" id="saveBtn" onclick="saveBatch()">+ Add Batch</button>
+<button class="gray" onclick="resetForm()">Clear</button>
+</div>
+
+<div class="card">
+<h3>My Batches</h3>
+<div id="batchList">Please wait...</div>
+</div>
+
+<button class="gray" onclick="location.href='dashboard.html'">← Dashboard</button>
+
+</div>
+
+<script type="module">
+
+import {initializeApp}
+from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+
+import {
+ getAuth,onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+import {
+ getFirestore,doc,getDoc,setDoc
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const firebaseConfig={
+ apiKey:"AIzaSyBmql2rdSYXxkZgzP0MXAZYA4ITaz2qrgw",
+ authDomain:"guruvio-b5682.firebaseapp.com",
+ projectId:"guruvio-b5682",
+ storageBucket:"guruvio-b5682.firebasestorage.app",
+ messagingSenderId:"475097497365",
+ appId:"1:475097497365:web:cae7cfb561aaa9758f731c"
+};
+
+const OWNER_UID="jgZQBLEm1STwSabH2XwqvoO5XrJ2";
+
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const db=getFirestore(app);
+
+let currentUID=null;
+let batches=[];
+let editingID=null;
+
+function notice(msg){
+ let n=document.getElementById("notice");
+ n.innerText=msg;
+ n.style.display="block";
+}
+
+function resetForm(){
+ editingID=null;
+ document.getElementById("standard").value="";
+ document.getElementById("comment").value="";
+ document.getElementById("formTitle").innerText="Create New Batch";
+ document.getElementById("saveBtn").innerText="+ Add Batch";
+}
+
+async function loadBatches(){
+ try{
+  const ref=doc(db,"appData","batches_"+currentUID);
+  const snap=await getDoc(ref);
+
+  batches=snap.exists()?snap.data().batches||[]:[];
+  showBatches();
+
+ }catch(error){
+  document.getElementById("batchList").innerText=
+  "Error loading batches: "+error.message;
+ }
+}
+
+async function saveToFirebase(){
+ const ref=doc(db,"appData","batches_"+currentUID);
+
+ await setDoc(ref,{
+  teacherUID:currentUID,
+  batches:batches,
+  updatedAt:new Date().toISOString()
+ });
+}
+
+window.saveBatch=async function(){
+
+ let standard=document.getElementById("standard").value;
+ let comment=document.getElementById("comment").value.trim();
+
+ if(!standard||!comment){
+  notice("Please select Standard and enter Comment.");
+  return;
+ }
+
+ let name=standard+" - "+comment;
+
+ if(editingID){
+  let index=batches.findIndex(b=>b.id===editingID);
+
+  if(index!==-1){
+   batches[index].standard=standard;
+   batches[index].comment=comment;
+   batches[index].name=name;
+  }
+ }else{
+  batches.push({
+   id:Date.now().toString(),
+   standard:standard,
+   comment:comment,
+   name:name
+  });
+ }
+
+ try{
+  await saveToFirebase();
+  resetForm();
+  showBatches();
+  notice("Batch saved successfully!");
+
+ }catch(error){
+  notice("Firebase Error: "+error.message);
+ }
+};
+
+function showBatches(){
+
+ let list=document.getElementById("batchList");
+
+ if(!batches.length){
+  list.innerHTML="No batches created yet.";
+  return;
+ }
+
+ list.innerHTML="";
+
+ batches.forEach(b=>{
+
+  let div=document.createElement("div");
+  div.className="batch";
+
+  let title=document.createElement("b");
+  title.innerText=b.name;
+
+  let info=document.createElement("div");
+  info.className="small";
+  info.innerText="Standard: "+b.standard;
+
+  let edit=document.createElement("button");
+  edit.innerText="Edit";
+  edit.onclick=()=>editBatch(b.id);
+
+  let del=document.createElement("button");
+  del.innerText="Delete";
+  del.className="danger";
+  del.onclick=()=>deleteBatch(b.id);
+
+  div.append(title,info,edit,del);
+  list.appendChild(div);
+ });
+}
+
+function editBatch(id){
+ let b=batches.find(x=>x.id===id);
+ if(!b)return;
+
+ editingID=id;
+ document.getElementById("standard").value=b.standard;
+ document.getElementById("comment").value=b.comment;
+ document.getElementById("formTitle").innerText="Edit Batch";
+ document.getElementById("saveBtn").innerText="Update Batch";
+
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+
+async function deleteBatch(id){
+
+ if(!confirm("Delete this batch?"))return;
+
+ batches=batches.filter(b=>b.id!==id);
+
+ try{
+  await saveToFirebase();
+  showBatches();
+  notice("Batch deleted successfully!");
+ }catch(error){
+  notice("Firebase Error: "+error.message);
+ }
+}
+
+onAuthStateChanged(auth,async user=>{
+
+ if(!user){
+  location.href="login.html";
+  return;
+ }
+
+ currentUID=user.uid;
+
+ try{
+  const userSnap=await getDoc(doc(db,"Users",user.uid));
+
+  if(!userSnap.exists()){
+   alert("Account access is not allowed.");
+   location.href="login.html";
+   return;
+  }
+
+  const data=userSnap.data();
+
+  if(data.role!=="owner"&&
+     !(data.role==="teacher"&&data.approved===true)){
+   alert("Account access is not allowed.");
+   location.href="login.html";
+   return;
+  }
+
+  await loadBatches();
+
+ }catch(error){
+  notice("Account check failed: "+error.message);
+ }
+});
+
+</script>
+</body>
+</html>
